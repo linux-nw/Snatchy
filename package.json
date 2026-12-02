@@ -29,9 +29,7 @@
     "files": [
       "backend/**/*",
       "frontend/**/*",
-      "assets/**/*",
-      "tokens/**/*",
-      "_ds_bundle.js"
+      "assets/**/*"
     ],
     "win": {
       "icon": "assets/icons/icon.ico",

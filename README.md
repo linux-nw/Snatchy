@@ -52,11 +52,10 @@ frontend/   UI (renderer)
 scripts/    build and download of the bundled programs
 tests/      tests
 assets/     icons
-tokens/     design tokens
-components/ UI components
+docs/design/ archived design system export
 ```
 
-The design system is described in [design-system.md](design-system.md).
+The design system is described in [docs/design/design-system.md](docs/design/design-system.md).
 
 ---
 
