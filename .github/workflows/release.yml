@@ -1,0 +1,76 @@
+name: Release
+
+# Stack: Electron on Windows. Builds and publishes a release only for a version tag on main.
+# Branches never build here.
+on:
+  push:
+    tags:
+      - 'v*'
+
+# No rights by default. Each job asks only for what it needs, and the token goes only to the steps that use it.
+permissions: {}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # Keeps the token out of .git/config, where every later step and install script could read it.
+          persist-credentials: false
+      - name: Check that the tag is on main
+        shell: bash
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Take the release text from the tag message
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object.type + " " + .object.sha')
+          if [ "${object%% *}" != tag ]; then
+            echo "::error::$GITHUB_REF_NAME is not an annotated tag, so there is no release text"
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/tags/${object#* }" --jq .message > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::The message of $GITHUB_REF_NAME is empty"
+            exit 1
+          fi
+          cat release-notes.md
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      # Plain JavaScript without TypeScript, so the syntax check takes the place of typecheck.
+      - run: npm run check
+      - run: npm test
+      - run: npm run dist
+      # Hands the installers and the text to the publish job. Kept for one day only.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            dist/Snatchy-*-x64.exe
+            dist/Snatchy-*-x64.msi
+            release-notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.msi --repo "$GITHUB_REPOSITORY" --title "Snatchy ${GITHUB_REF_NAME#v}" --notes-file release-notes.md

@@ -44,6 +44,8 @@ npm test                 # tests
 npm run dist             # installers in dist/
 ```
 
+`.github/workflows/release.yml` builds the installers for an annotated version tag on main and publishes them as a release.
+
 ---
 
 ## Repo structure

@@ -4,6 +4,10 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Release workflow: a version tag on main builds the Windows installers and publishes them as a GitHub release.
+
 ### Changed
 
 - Code moved into `frontend/` and `backend/`, design system export archived in `docs/design/`. No change in behaviour.
