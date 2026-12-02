@@ -49,34 +49,6 @@
   letter-spacing: var(--tracking-snug);
 }
 
-.settings-btn {
-  width: var(--control-md);
-  height: var(--control-md);
-  flex-shrink: 0;
-  border: 1px solid var(--vela-border);
-  background: var(--vela-surface-3);
-  color: var(--vela-text-3);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    background 100ms,
-    color 100ms,
-    border-color 100ms;
-  -webkit-app-region: no-drag;
-  border-radius: var(--radius-md);
-}
-.settings-btn:hover {
-  background: var(--vela-overlay);
-  border-color: var(--vela-border-strong);
-  color: var(--vela-text);
-}
-.settings-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
 .tb-space {
   flex: 1;
   -webkit-app-region: no-drag;
@@ -115,51 +87,376 @@
   color: #fff !important;
 }
 
+/* ============================================================
+   Direction: a precise, monochrome tool.
+   Depth only through flat color steps and hairlines (no shadows,
+   no blur). Green only for action and progress.
+   Signature: the download row itself is the progress bar;
+   the main button carries the slanted edge of the icon splitter.
+   ============================================================ */
+
+.tb-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: var(--space-3);
+  font: var(--type-xs);
+  color: var(--vela-text-3);
+  font-variant-numeric: tabular-nums;
+  -webkit-app-region: no-drag;
+}
+.tb-status.busy {
+  color: var(--vela-text-2);
+}
+.tb-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vela-text-disabled);
+  flex-shrink: 0;
+}
+/* The app's only persistent signal: shows that something is loading. */
+.tb-status.busy .tb-status-dot {
+  background: var(--vela-primary-text);
+  animation: status-blink 1.2s steps(2, jump-none) infinite;
+}
+@keyframes status-blink {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.35;
+  }
+}
+.tb-status-sep {
+  width: 1px;
+  height: 10px;
+  background: var(--vela-border);
+}
+
+.tb-btn {
+  width: 36px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--vela-text-3);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+.tb-btn:hover {
+  background: var(--vela-surface-3);
+  color: var(--vela-text);
+}
+.tb-btn:focus-visible {
+  outline: 2px solid var(--vela-primary-text);
+  outline-offset: -2px;
+}
+.tb-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Content */
 .content {
   flex: 1;
-  overflow: hidden;
+  min-height: 0;
   display: flex;
-  flex-direction: column;
-  padding: 24px 24px;
-  gap: 16px;
-  max-width: 880px;
-  width: 100%;
-  margin: 0 auto;
-  box-sizing: border-box;
-  position: relative;
 }
 
-/* Small, proportional spacing above the input card: the card sits
-   near the top (with some air to the title bar) and stays there; it grows
-   NOT into the middle because flex-grow is 0. --dl-offset in vh = scales
-   gently with the window height. The control for it is --dl-offset. */
-.dl-top-spacer {
-  --dl-offset: 6vh;
-  flex: 0 1 var(--dl-offset);
+.layout {
+  --move: 560ms var(--ease-in-out);
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  transition: grid-template-columns var(--move);
+}
+/* Idle: the history column slides away and everything sits centered. */
+.layout.is-idle {
+  grid-template-columns: minmax(0, 1fr) 0px;
+}
+
+.workspace {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Command bar: the one place where the user works. */
+.command {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  background: var(--vela-surface);
+  border-bottom: 1px solid var(--vela-border-subtle);
+  transition:
+    max-width var(--move),
+    background-color var(--move),
+    border-color var(--move);
+}
+
+/* Idle vs. active: the spacers above and below center the input while nothing
+   loads. flex-grow can be animated, so the input slides up as soon as the
+   queue opens (also via flex-grow). */
+.ws-spacer {
+  flex: 0 0 0;
+  min-height: 0;
+  transition: flex-grow var(--move);
+}
+.workspace.is-idle .ws-top {
+  flex-grow: 1;
+}
+.workspace.is-idle .ws-bottom {
+  flex-grow: 1.4;
+}
+.workspace.is-idle .command {
+  max-width: 780px;
+  background-color: transparent;
+  border-bottom-color: transparent;
+}
+
+/* Idle areas open and close smoothly via grid-template-rows. */
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--move),
+    opacity 260ms var(--ease-out);
+}
+.collapse-inner {
+  overflow: hidden;
   min-height: 0;
 }
+.workspace.is-idle .collapse {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--move),
+    opacity 400ms 160ms var(--ease-out);
+}
+/* The command bar gap must not show collapsed areas as empty space. */
+.workspace:not(.is-idle) .command {
+  row-gap: 0;
+}
+.workspace:not(.is-idle) .command > .url-row {
+  margin-bottom: var(--space-3);
+}
 
-.input-card {
-  flex-shrink: 0;
-  background: var(--vela-surface);
-  border: 1px solid var(--vela-border);
-  border-radius: var(--radius-xl);
-  padding: 24px;
+.idle-head {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  box-shadow: var(--shadow-sm);
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+}
+.idle-sub {
+  margin: 0;
+  font: var(--type-sm);
+  color: var(--vela-text-3);
+}
+.workspace.is-idle .opts-row {
+  justify-content: center;
+}
+.opts-spacer {
+  flex: 1;
+}
+.workspace.is-idle .opts-spacer {
+  display: none;
+}
+.idle-mark {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+  margin-bottom: var(--space-2);
+  user-select: none;
+}
+.idle-title {
+  margin: 0;
+  font: var(--weight-semibold) 20px/1.2 var(--font-sans);
+  letter-spacing: -0.01em;
+  color: var(--vela-text);
+}
+.idle-foot {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
+}
+.idle-history {
+  margin-top: var(--space-8);
+  display: flex;
+  flex-direction: column;
+}
+.idle-history .dl-header {
+  border-bottom: 1px solid var(--vela-border-subtle);
+  margin-bottom: var(--space-3);
+}
+.idle-history .dl-list {
+  max-height: 212px;
+}
+
+/* Download click: the arrow drops out and comes back in from the top. */
+.cta-ico {
+  display: inline-flex;
+}
+.cta-ico.fire svg {
+  animation: cta-fire 620ms var(--ease-in-out);
+}
+@keyframes cta-fire {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  40% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  41% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.app .snatch-cta:active:not([disabled]) {
+  transform: translateY(1px);
+}
+
+/* New entries drop from the input into the queue and glow briefly. */
+.dl-queue .vdlr {
+  animation: row-drop 520ms var(--ease-out) both;
+}
+@keyframes row-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.98);
+    box-shadow: 0 0 0 1px var(--vela-primary-line);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 0 1px var(--vela-primary-line);
+  }
+  100% {
+    box-shadow: 0 0 0 1px transparent;
+  }
+}
+
+.url-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+.url-row .vurl {
+  flex: 1;
+  min-width: 0;
+}
+
+.opts-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.quality-select {
+  width: 168px;
+}
+.quality-select .vsel {
+  height: 38px;
+  background: var(--vela-bg);
+  border-radius: var(--radius-sm);
+  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
+}
+.quality-select .vsel:hover {
+  border-color: var(--vela-border-strong);
+}
+.quality-select .vsel:focus {
+  border-color: var(--vela-primary-text);
+  box-shadow: inset 0 0 0 1px var(--vela-primary-text);
+}
+
+/* Main button: slanted right edge like the white splitter in the icon. */
+.app .snatch-cta {
+  height: 44px;
+  padding: 0 var(--space-8) 0 var(--space-5);
+  border: none;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  font: var(--weight-semibold) var(--text-base)/1 var(--font-sans);
+  flex-shrink: 0;
+  box-shadow: none;
+}
+.app .snatch-cta.vela-btn--neutral {
+  background: var(--vela-surface-3);
+  color: var(--vela-text-3);
+}
+.app .snatch-cta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.app .snatch-cta:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--chalk-400);
+  outline: none;
+}
+
+.platform-badge {
+  font: var(--type-xs);
+  color: var(--vela-text-3);
+  animation: fade-in var(--dur-base) var(--ease-out);
+}
+.platform-badge-note {
+  color: var(--vela-text-2);
+}
+
+.pl-anim {
+  animation: slide-in var(--dur-base) var(--ease-out);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .dep-warning {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  background: var(--vela-warning-soft, oklch(0.42 0.11 75 / 0.18));
-  border: 1px solid var(--vela-warning, oklch(0.78 0.14 75));
-  border-radius: var(--radius-md);
-  color: var(--vela-warning, oklch(0.84 0.12 75));
+  gap: var(--space-2);
+  margin: var(--space-4) var(--space-6) 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--vela-warning-soft);
+  border-left: 2px solid var(--vela-warning);
+  color: var(--vela-warning);
   font: var(--type-sm);
   line-height: 1.4;
   flex-shrink: 0;
@@ -169,81 +466,24 @@
   margin-top: 1px;
 }
 
-.opts-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.pl-anim {
-  animation: slide-in 200ms ease-out;
-}
-
-.platform-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: var(--type-xs);
-  color: var(--vela-text-3);
-  animation: slide-in 150ms ease-out;
-}
-.platform-badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--vela-primary);
-  flex-shrink: 0;
-}
-.platform-badge-note {
-  color: var(--vela-success);
-}
-
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Queue + history side by side as two equally tall columns, each
-   with its own independent scroll area; the input card stays fixed at the top. */
-.dl-sections {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-
-/* Slim, subtle scrollbar for all scrolling areas (queue/
-   history lists, settings, transcript text field) instead of the clunky
-   default scrollbar. Clear track edge at top/bottom so the bar
-   is visibly set off instead of running up to the edge. */
+/* Slim, subtle scrollbar for all scrolling areas instead of the default one. */
 .dl-list,
 .settings-overlay-content .settings,
 .vtxt-area {
   scrollbar-width: thin;
   scrollbar-color: var(--vela-border) transparent;
 }
-
 .dl-list::-webkit-scrollbar,
 .settings-overlay-content .settings::-webkit-scrollbar,
 .vtxt-area::-webkit-scrollbar {
   width: 6px;
 }
-
 .dl-list::-webkit-scrollbar-track,
 .settings-overlay-content .settings::-webkit-scrollbar-track,
 .vtxt-area::-webkit-scrollbar-track {
   background: transparent;
-  margin: 28px 0;
+  margin: 4px 0;
 }
-
 .dl-list::-webkit-scrollbar-thumb,
 .settings-overlay-content .settings::-webkit-scrollbar-thumb,
 .vtxt-area::-webkit-scrollbar-thumb {
@@ -252,7 +492,6 @@
   border: 1px solid transparent;
   background-clip: padding-box;
 }
-
 .dl-list::-webkit-scrollbar-thumb:hover,
 .settings-overlay-content .settings::-webkit-scrollbar-thumb:hover,
 .vtxt-area::-webkit-scrollbar-thumb:hover {
@@ -260,48 +499,98 @@
   background-clip: padding-box;
 }
 
-/* Download section: queue or history, one column in the .dl-sections
-   grid; the list inside scrolls independently of the other column. */
 .dl-section {
   min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
+.dl-queue {
+  flex: 1 1 0;
+  padding: var(--space-5) var(--space-6) var(--space-4);
+  transition:
+    flex-grow var(--move),
+    padding var(--move),
+    opacity 300ms 300ms var(--ease-out);
+}
+.workspace.is-idle .dl-queue {
+  flex-grow: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  transition:
+    flex-grow var(--move),
+    padding var(--move),
+    opacity 120ms;
+}
+/* Rows drop in only once the input has moved up. */
+.dl-queue .vdlr {
+  animation-delay: 280ms;
+}
+.dl-queue .dl-header {
+  border-bottom: 1px solid var(--vela-border-subtle);
+  margin-bottom: var(--space-3);
+}
+
+.history-rail {
+  min-width: 0;
+  background: var(--vela-bg);
+  border-left: 1px solid var(--vela-border-subtle);
+  padding: var(--space-5) var(--space-3) var(--space-3) var(--space-4);
+  transition:
+    opacity var(--move),
+    border-color var(--move);
+}
+/* Fixed inner width so nothing gets squeezed while sliding in or out. */
+.history-rail > * {
+  min-width: 290px;
+}
+.layout.is-idle .history-rail {
+  opacity: 0;
+  border-left-color: transparent;
+}
 
 .dl-header {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 0 12px;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-3);
+  min-height: 24px;
   flex-shrink: 0;
 }
-
 .dl-htitle {
-  font: var(--type-caption);
+  font: var(--weight-semibold) var(--text-sm)/1 var(--font-sans);
+  color: var(--vela-text);
+}
+.dl-count {
+  font: var(--type-xs);
+  font-family: var(--font-mono);
   color: var(--vela-text-3);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
+  font-variant-numeric: tabular-nums;
 }
 
 .dl-clear {
   background: transparent;
   border: none;
   color: var(--vela-text-3);
-  font: var(--type-caption);
+  font: var(--type-xs);
   cursor: pointer;
-  padding: 3px 8px;
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   transition:
-    background 100ms,
-    color 100ms;
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
-
 .dl-clear:hover {
   background: var(--vela-danger-soft);
   color: var(--vela-danger);
 }
+.dl-clear:focus-visible {
+  outline: 2px solid var(--vela-primary-text);
+  outline-offset: 1px;
+}
 
+/* Lists: rows with hairlines instead of separate cards. */
 .dl-list {
   flex: 1;
   min-height: 0;
@@ -309,48 +598,35 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-right: 4px;
+  padding-right: 2px;
 }
 
 .empty {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  color: var(--vela-text-3);
-  padding: 4vh 20px 40px;
-}
-
-.empty p {
-  font: var(--type-body);
-  margin: 0;
-  text-align: center;
-  max-width: 280px;
-}
-
-.sbar {
-  height: 24px;
-  background: var(--vela-surface);
+  gap: var(--space-1);
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--vela-border-subtle);
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  gap: 12px;
-  flex-shrink: 0;
-  -webkit-app-region: no-drag;
+}
+.empty-title {
+  margin: 0;
+  font: var(--weight-medium) var(--text-sm)/1.4 var(--font-sans);
+  color: var(--vela-text-2);
+}
+.empty-text {
+  margin: 0;
+  font: var(--type-sm);
+  color: var(--vela-text-3);
+  max-width: 46ch;
 }
 
-.sb-txt {
-  font: var(--type-caption);
-  color: var(--vela-text-3);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  -webkit-app-region: no-drag;
+@media (prefers-reduced-motion: reduce) {
+  /* Only turn off continuous animations. The one-time transitions (input slides
+     up, history slides in, rows drop in) stay on deliberately: Windows already reports
+     "reduce" when only the system animation effects are off. */
+  .tb-status-dot {
+    animation: none !important;
+  }
 }
 
 .settings {
@@ -481,19 +757,19 @@
 .vurl {
   display: flex;
   align-items: center;
-  background: var(--vela-surface-2);
+  background: var(--vela-bg);
   border: 1px solid var(--vela-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   overflow: hidden;
   transition:
     border-color 150ms,
     box-shadow 150ms;
-  height: 48px;
+  height: 44px;
   cursor: text;
 }
 .vurl:focus-within {
-  border-color: var(--vela-primary-line);
-  box-shadow: var(--ring-focus);
+  border-color: var(--vela-primary-text);
+  box-shadow: inset 0 0 0 1px var(--vela-primary-text);
 }
 .vurl.filled {
   border-color: var(--vela-border-strong);
@@ -537,7 +813,7 @@
   gap: 6px;
   height: 100%;
   padding: 0 14px;
-  background: var(--vela-surface-3);
+  background: transparent;
   border: none;
   border-left: 1px solid var(--vela-border);
   color: var(--vela-text-2);
@@ -550,7 +826,7 @@
 }
 .vurl-paste:hover {
   background: var(--vela-primary-soft);
-  color: var(--vela-primary);
+  color: var(--vela-primary-text);
 }
 .vurl-paste svg,
 .vurl-clr svg {
@@ -558,32 +834,36 @@
   height: 15px;
 }
 
-/* Vela FormatToggle: content-width segments (labels have different lengths)
-   with a single sliding marker (always teal). Position/width of the
-   marker are set via JS from the real button rects (see FormatToggle). */
-.vft {
+/* Content-width segments (labels have different lengths) with a single
+   sliding marker (always green). Position/width of the marker are set via
+   JS from the real button rects (see FormatToggle). */
+.app .vft {
   position: relative;
   display: inline-flex;
-  background: var(--vela-surface-3);
-  border-radius: var(--radius-md);
+  height: 38px;
+  background: var(--vela-bg);
+  border-radius: var(--radius-sm);
   padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--vela-border-subtle);
+  gap: 0;
+  border: 1px solid var(--vela-border);
+  box-sizing: border-box;
 }
+/* Sliding marker: lighter surface with a green bottom edge instead of a filled pill. */
 .vft-indicator {
   position: absolute;
   top: 3px;
+  bottom: 3px;
   left: 0;
-  height: 32px;
-  background: var(--vela-primary);
-  border-radius: calc(var(--radius-md) - 2px);
+  background: var(--vela-surface-3);
+  border-radius: 3px;
+  box-shadow: inset 0 -2px 0 var(--vela-primary-text);
   transition:
     transform 280ms cubic-bezier(0.4, 0, 0.2, 1),
     width 280ms cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 0;
   pointer-events: none;
 }
-.vft-btn {
+.vft .vft-btn {
   position: relative;
   z-index: 1;
   display: flex;
@@ -592,41 +872,50 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  border-radius: calc(var(--radius-md) - 2px);
-  padding: 0 16px;
-  height: 32px;
-  font: var(--type-sm);
-  font-weight: 500;
+  border-radius: 3px;
+  padding: 0 14px;
+  height: 100%;
+  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
   color: var(--vela-text-3);
-  transition: color 200ms ease;
+  transition: color var(--dur-base) ease;
 }
 .vft-btn.on {
-  color: var(--vela-on-primary);
+  color: var(--vela-text);
+}
+.vft-btn.on svg {
+  color: var(--vela-primary-text);
 }
 /* Overrides the gray hover from the design system bundle (same class name
-   .vft-btn there, but the bundle rule only knows its own .vft-active class and
-   therefore also applies to OUR active ".on" button; the gray overlay then lay
-   over the teal marker). Both states are explicitly neutralized here. */
-.vft .vft-btn:hover:not(.on) {
+   .vft-btn there, but the bundle rule only knows its own .vft-active class). */
+.vft .vft-btn:hover:not(.on):not(.vft-disabled) {
   background: transparent;
-  color: var(--vela-text-3);
+  color: var(--vela-text-2);
 }
 .vft .vft-btn.on:hover {
   background: transparent;
-  color: var(--vela-on-primary);
+  color: var(--vela-text);
+}
+.vft-btn:focus-visible {
+  outline: 2px solid var(--vela-primary-text);
+  outline-offset: -2px;
 }
 .vft-btn svg {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
+  transition: color var(--dur-base) ease;
 }
+/* File type as a quiet mono suffix instead of a box. */
 .vft-tag {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  background: oklch(0 0 0/0.22);
-  padding: 1px 4px;
-  border-radius: 3px;
+  font: 500 10px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--vela-text-disabled);
+  background: none;
+  padding: 0;
+  transition: color var(--dur-base) ease;
+}
+.vft-btn.on .vft-tag {
+  color: var(--vela-text-3);
 }
 /* Format does not fit the pasted URL (e.g. podcast with a YouTube link) */
 .vft-btn.vft-disabled {
@@ -720,13 +1009,13 @@
   transition: border-color 150ms;
 }
 .vpm-opt.vpm-active .vpm-dot {
-  border-color: var(--vela-primary);
+  border-color: var(--vela-primary-text);
 }
 .vpm-dot-in {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--vela-primary);
+  background: var(--vela-primary-text);
   opacity: 0;
   transition: opacity 150ms;
 }
@@ -734,23 +1023,45 @@
   opacity: 1;
 }
 
+/* Calm, flat download row; progress is a thin bar below the name. */
 .vdlr {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--vela-surface-2);
-  border-radius: var(--radius-md);
+  gap: var(--space-3);
+  padding: 10px var(--space-3);
+  background: var(--vela-surface);
   border: 1px solid var(--vela-border-subtle);
-  transition: background 150ms;
+  border-radius: var(--radius-md);
+  transition:
+    background var(--dur-fast),
+    border-color var(--dur-fast);
+  animation: row-in var(--dur-base) var(--ease-out) both;
 }
 .vdlr:hover {
-  background: oklch(0.25 0.018 257);
+  background: var(--vela-surface-2);
+  border-color: var(--vela-border);
 }
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.vdlr-live.is-downloading {
+  border-color: var(--vela-border);
+}
+.vdlr-live.is-error {
+  border-color: oklch(0.66 0.2 25 / 0.35);
+}
+
 .vdlr-clickzone {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex: 1;
   min-width: 0;
 }
@@ -758,7 +1069,7 @@
   cursor: pointer;
 }
 .vdlr-clickzone.vdlr-toggleable:hover .vdlr-name {
-  color: var(--vela-primary-hover);
+  color: var(--vela-primary-text);
 }
 .vdlr-ico {
   width: 36px;
@@ -784,8 +1095,8 @@
   color: var(--vela-audio);
 }
 .vdlr-ico.vdli-transcript {
-  background: var(--vela-tertiary-soft, oklch(0.72 0.16 300 / 0.16));
-  color: var(--vela-tertiary, oklch(0.78 0.15 300));
+  background: var(--vela-tertiary-soft);
+  color: var(--vela-tertiary);
 }
 .vdlr-ico svg {
   width: 17px;
@@ -796,7 +1107,7 @@
   min-width: 0;
 }
 .vdlr-name {
-  font: var(--type-sm);
+  font: var(--weight-medium) var(--text-sm)/1.3 var(--font-sans);
   color: var(--vela-text);
   white-space: nowrap;
   overflow: hidden;
@@ -806,8 +1117,11 @@
 .vdlr-meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin-bottom: 6px;
+}
+.history-rail .vdlr-meta {
+  margin-bottom: 0;
 }
 .vdlr-size {
   font-family: var(--font-mono);
@@ -818,6 +1132,7 @@
 .vdlr-st {
   font: var(--type-xs);
   color: var(--vela-text-3);
+  font-variant-numeric: tabular-nums;
 }
 .vdlr-st.st-done {
   color: var(--vela-success);
@@ -826,7 +1141,7 @@
   color: var(--vela-danger);
 }
 .vdlr-st.st-downloading {
-  color: var(--teal-400);
+  color: var(--vela-primary-text);
 }
 .vdlr-st.st-paused {
   color: var(--vela-warning);
@@ -853,13 +1168,13 @@
   position: relative;
 }
 .vdlr-fill.fv {
-  background: var(--vela-primary);
+  background: var(--vela-primary-text);
 }
 .vdlr-fill.fa {
   background: var(--vela-secondary);
 }
 .vdlr-fill.ft {
-  background: var(--vela-tertiary, oklch(0.78 0.15 300));
+  background: var(--vela-tertiary);
 }
 .vdlr-fill.fd {
   background: var(--vela-success);
@@ -875,7 +1190,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, var(--vela-primary), transparent);
+  background: linear-gradient(90deg, transparent, var(--vela-primary-text), transparent);
   animation: vela-dl-sweep 1.4s ease-in-out infinite;
 }
 @keyframes vela-dl-sweep {
@@ -888,7 +1203,7 @@
 }
 .vdlr-btns {
   display: flex;
-  gap: 3px;
+  gap: 2px;
   flex-shrink: 0;
 }
 .vdlr-btn {
@@ -917,6 +1232,55 @@
 .vdlr-btn svg {
   width: 14px;
   height: 14px;
+}
+
+.queue-empty-dest {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--vela-surface);
+  border: 1px solid var(--vela-border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--vela-text-3);
+}
+.queue-empty-dest svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.queue-empty-path {
+  font: var(--type-xs);
+  font-family: var(--font-mono);
+  color: var(--vela-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 320px;
+}
+.queue-empty-btn {
+  height: 26px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--vela-text-2);
+  font: var(--weight-medium) var(--text-xs)/1 var(--font-sans);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+.queue-empty-btn:hover {
+  background: var(--vela-surface-3);
+  color: var(--vela-text);
+}
+.queue-empty-btn:focus-visible {
+  outline: 2px solid var(--vela-primary-text);
+  outline-offset: 1px;
 }
 
 .vhist-item {
@@ -1012,7 +1376,7 @@
   box-shadow: var(--edge-highlight);
 }
 .vbtn.neutral:hover:not([disabled]) {
-  background: var(--vela-overlay, #2e3140);
+  background: var(--vela-overlay);
   border-color: var(--vela-border-strong);
 }
 .vbtn svg {
@@ -1034,7 +1398,7 @@
 }
 .vbadge.primary {
   background: var(--vela-primary-soft);
-  color: var(--teal-300);
+  color: var(--vela-primary-text);
 }
 .vbadge.success {
   background: var(--vela-success-soft);
@@ -1082,7 +1446,7 @@
   height: 22px;
 }
 .vspin.primary {
-  color: var(--vela-primary);
+  color: var(--vela-primary-text);
 }
 .vspin.muted {
   color: var(--vela-text-3);
@@ -1252,7 +1616,7 @@
 .podpick-title svg {
   width: 17px;
   height: 17px;
-  color: var(--vela-primary);
+  color: var(--vela-primary-text);
 }
 
 .podpick-status {
@@ -1316,7 +1680,7 @@
   white-space: nowrap;
 }
 .podpick-chip:hover {
-  background: var(--vela-overlay, #2e3140);
+  background: var(--vela-overlay);
   border-color: var(--vela-border-strong);
   color: var(--vela-text);
 }
