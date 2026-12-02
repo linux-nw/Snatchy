@@ -10,7 +10,7 @@ Desktop app for Windows to download video, audio, transcripts and podcast episod
 
 ## Download
 
-Get the newest version from [Releases](https://github.com/linux-nw/Snatchy/releases/latest) as an installer (`Snatchy Setup x.y.z.exe`) or portable (`Snatchy x.y.z.exe`).
+Get the newest version from [Releases](https://github.com/linux-nw/Snatchy/releases/latest): `Snatchy-<version>-x64.exe` is the installer, `Snatchy-<version>-x64.msi` the same app as an MSI package.
 
 Windows SmartScreen may show "Unknown publisher" on first launch because the file is not signed. Click "More info" and then "Run anyway" to start it.
 

@@ -13,7 +13,7 @@
     "check": "node scripts/check-syntax.js",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "dist": "npm run build:renderer && npm run fetch-binaries && electron-builder --win",
+    "dist": "npm run build:renderer && npm run fetch-binaries && electron-builder --win --publish never",
     "dist:portable": "npm run build:renderer && npm run fetch-binaries && electron-builder --win portable",
     "pack": "npm run build:renderer && npm run fetch-binaries && electron-builder --dir",
     "build:renderer": "node scripts/build-renderer.js",
@@ -35,8 +35,9 @@
       "icon": "assets/icons/icon.ico",
       "target": [
         "nsis",
-        "portable"
-      ]
+        "msi"
+      ],
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -45,6 +46,9 @@
       "installerIcon": "assets/icons/icon.ico",
       "uninstallerIcon": "assets/icons/icon.ico",
       "installerHeaderIcon": "assets/icons/icon.ico"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
     },
     "extraResources": [
       {
