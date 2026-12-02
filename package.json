@@ -5,7 +5,7 @@
   "main": "backend/main.js",
   "private": true,
   "type": "commonjs",
-  "author": "Snatchy",
+  "author": "linux-nw",
   "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "start": "npm run build:renderer && electron .",

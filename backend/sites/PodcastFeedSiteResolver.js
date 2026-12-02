@@ -98,7 +98,7 @@ class PodcastFeedSiteResolver extends SiteResolver {
 
   /**
    * @param {string} url
-   * @param {Object} context ResolveContext (nutzt context.fetch)
+   * @param {Object} context ResolveContext (uses context.fetch)
    * @returns {Promise<Array>} one reference per episode
    */
   async resolve(url, context = {}) {

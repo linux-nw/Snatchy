@@ -14,14 +14,13 @@
   <body class="vela-root">
     <div id="root"></div>
 
-    <!-- React (Production-Build, lokal in assets/lib) -->
+    <!-- Bundled locally: the CSP allows scripts from the app itself only. -->
     <script src="../assets/lib/react.production.min.js"></script>
     <script src="../assets/lib/react-dom.production.min.js"></script>
 
-    <!-- Vela Design System Bundle -->
     <script src="./_ds_bundle.js"></script>
 
-    <!-- App script (JSX vorab per scripts/build-renderer.js uebersetzt) -->
+    <!-- Precompiled from JSX by scripts/build-renderer.js. -->
     <script src="./generated/renderer.js"></script>
   </body>
 </html>

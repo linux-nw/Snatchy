@@ -1,8 +1,3 @@
-/* ============================================================
-   Snatchy - Renderer Process
-   Controls the React app and communicates with the Electron backend
-   ============================================================ */
-
 // One-time migration of the localStorage keys from ytx-* to snatchy-*.
 // Reads every old key, stores the value under the new name (an
 // already existing new value wins) and then deletes the old one.
@@ -26,7 +21,6 @@
   }
 })();
 
-// Backend API Bridge
 const getSnatchyAPI = () => {
   if (!window.snatchy) {
     const noopListen = () => () => {};
@@ -50,11 +44,9 @@ const getSnatchyAPI = () => {
   return window.snatchy;
 };
 
-// Vela design system components
 const { Button, IconButton, Badge, Spinner } = window.VelaDesignSystem_f6c677 || {};
 const { Input, Switch, Select } = window.VelaDesignSystem_f6c677 || {};
 
-// Fallback: if the bundle is not loaded
 if (!window.VelaDesignSystem_f6c677) {
   console.warn('Vela Design System Bundle nicht geladen');
 }
@@ -172,7 +164,6 @@ function detectPlatform(url) {
   return PLATFORMS.find((p) => p.re.test(host)) || null;
 }
 
-// SVG Icons
 function IconDownload() {
   return (
     <svg
@@ -431,7 +422,6 @@ function IconGear() {
   );
 }
 
-// Vela app main component
 function VelaApp() {
   const [url, setUrl] = useState('');
   const [format, setFormat] = useState('video');
@@ -498,7 +488,6 @@ function VelaApp() {
     downloadsRef.current = downloads;
   }, [downloads]);
 
-  // Initialization
   useEffect(() => {
     const init = async () => {
       const savedTheme = localStorage.getItem('snatchy-theme') || 'dark';
@@ -545,14 +534,12 @@ function VelaApp() {
     init();
   }, []);
 
-  // Apply theme
   useEffect(() => {
     document.body.dataset.theme = theme;
     localStorage.setItem('snatchy-theme', theme);
     snatchy.setTheme(theme);
   }, [theme, snatchy]);
 
-  // Persist behavior settings
   useEffect(() => {
     if (folder) localStorage.setItem('snatchy-output-folder', folder);
   }, [folder]);
@@ -632,7 +619,6 @@ function VelaApp() {
     transcriptLang,
   ]);
 
-  // Backend events: progress, logs, completion, error
   useEffect(() => {
     const updateActive = (patch) => {
       setDownloads((prev) =>
@@ -731,7 +717,6 @@ function VelaApp() {
     };
   }, [snatchy]);
 
-  // Start an entry in the backend
   const startItem = useCallback(
     (item) => {
       activeIdRef.current = item.id;
@@ -963,7 +948,6 @@ function VelaApp() {
     setDownloads((prev) => prev.filter((d) => d.id !== id));
   };
 
-  // Put an entry (again) into the queue
   const queueDownload = (id) => {
     setDownloads((prev) =>
       prev.map((d) =>
@@ -972,7 +956,6 @@ function VelaApp() {
     );
   };
 
-  // Choose folder
   const chooseFolder = async () => {
     const selected = await snatchy.selectFolder();
     if (selected) {
@@ -999,13 +982,11 @@ function VelaApp() {
     if (expandedHistoryId === id) setExpandedHistoryId(null);
   };
 
-  // Clear the whole history
   const clearHistory = () => {
     setHistory([]);
     setExpandedHistoryId(null);
   };
 
-  // Copy transcript text to the clipboard
   const copyTranscript = (id, text) => {
     navigator.clipboard.writeText(text || '').then(() => {
       setCopiedHistoryId(id);
@@ -1013,13 +994,11 @@ function VelaApp() {
     });
   };
 
-  // Number of active downloads
   const activeCount = downloads.filter(
     (d) => d.status === 'downloading' || d.status === 'queued',
   ).length;
   const completedCount = history.length;
 
-  // Format options
   const qualityOptions =
     format === 'video'
       ? [
@@ -1050,7 +1029,6 @@ function VelaApp() {
     { value: 'all', label: 'Alle (Untertitel)' },
   ];
 
-  // Download row component
   function DownloadItem({ download }) {
     const pct = Math.min(100, Math.max(0, download.progress));
     const isTranscript = download.format === 'transcript';
@@ -1236,7 +1214,6 @@ function VelaApp() {
     );
   }
 
-  // Input card
   const InputCard = () => {
     const platform = detectPlatform(url);
     // Gray out formats that cannot match the pasted URL: for a
@@ -1311,7 +1288,6 @@ function VelaApp() {
     );
   };
 
-  // Download tab
   const DownloadsTab = () => (
     <>
       <div className="dl-top-spacer" />
@@ -1376,7 +1352,6 @@ function VelaApp() {
     </>
   );
 
-  // One card for a single setting.
   function SettingsCard({ label, hint, children }) {
     return (
       <div className="settings-card">
@@ -1807,7 +1782,6 @@ function VelaApp() {
     );
   }
 
-  // Playlist mode
   function PlaylistMode({ mode, onChange }) {
     const opts = [
       {
@@ -1899,7 +1873,6 @@ function VelaApp() {
     );
   }
 
-  // UrlBar
   function UrlBar({ value, onChange, onPaste, placeholder }) {
     const filled = value && value.length > 0;
     const handlePaste = async () => {
@@ -1962,7 +1935,6 @@ function VelaApp() {
     );
   }
 
-  // Title bar
   const TitleBar = () => (
     <div className="titlebar">
       <div className="tb-brand">
@@ -1991,7 +1963,6 @@ function VelaApp() {
     </div>
   );
 
-  // Status bar
   const StatusBar = () => (
     <div className="sbar">
       {activeCount > 0 ? (
@@ -2006,7 +1977,6 @@ function VelaApp() {
     </div>
   );
 
-  // Main render
   return (
     <div className="app">
       {TitleBar()}
@@ -2032,10 +2002,8 @@ function VelaApp() {
   );
 }
 
-// React root
 ReactDOM.createRoot(document.getElementById('root')).render(<VelaApp />);
 
-// Electron API for window control
 if (typeof window.electron === 'undefined') {
   window.electron = {
     minimize: () => window.ipcRenderer && window.ipcRenderer.send('window:minimize'),

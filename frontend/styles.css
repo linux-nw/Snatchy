@@ -1,9 +1,3 @@
-/* ============================================================
-   Vela Design System for Snatchy
-   Imports all design tokens and component styles
-   ============================================================ */
-
-/* Importiere Design Tokens */
 @import url('./tokens/fonts.css');
 @import url('./tokens/colors.css');
 @import url('./tokens/typography.css');
@@ -12,11 +6,6 @@
 @import url('./tokens/motion.css');
 @import url('./tokens/base.css');
 
-/* ============================================================
-   Vela App Layout Styles
-   ============================================================ */
-
-/* App Shell */
 .app {
   height: 100vh;
   display: flex;
@@ -26,7 +15,6 @@
   overflow: hidden;
 }
 
-/* Titlebar */
 .titlebar {
   height: var(--titlebar-h);
   background: var(--vela-titlebar);
@@ -61,7 +49,6 @@
   letter-spacing: var(--tracking-snug);
 }
 
-/* Settings button (to the left of the queue button) */
 .settings-btn {
   width: var(--control-md);
   height: var(--control-md);
@@ -128,7 +115,6 @@
   color: #fff !important;
 }
 
-/* Content */
 .content {
   flex: 1;
   overflow: hidden;
@@ -153,7 +139,6 @@
   min-height: 0;
 }
 
-/* Input Card */
 .input-card {
   flex-shrink: 0;
   background: var(--vela-surface);
@@ -166,7 +151,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-/* Hint banner for missing backend dependencies (yt-dlp / ffmpeg) */
 .dep-warning {
   display: flex;
   align-items: flex-start;
@@ -185,7 +169,6 @@
   margin-top: 1px;
 }
 
-/* Additional spacing at the top */
 .opts-row {
   display: flex;
   align-items: center;
@@ -197,7 +180,6 @@
   animation: slide-in 200ms ease-out;
 }
 
-/* Platform badge: purely informational, shows which site was detected. */
 .platform-badge {
   display: flex;
   align-items: center;
@@ -350,7 +332,6 @@
   max-width: 280px;
 }
 
-/* Status Bar */
 .sbar {
   height: 24px;
   background: var(--vela-surface);
@@ -372,7 +353,6 @@
   -webkit-app-region: no-drag;
 }
 
-/* Settings */
 .settings {
   padding: 4px 2px;
   display: flex;
@@ -461,11 +441,6 @@
   word-break: break-word;
 }
 
-/* ============================================================
-   Vela Component Styles (inline CSS for all components)
-   ============================================================ */
-
-/* Vela Input */
 .vinp-wrap {
   display: flex;
   flex-direction: column;
@@ -503,7 +478,6 @@
   padding: 0 12px;
 }
 
-/* Vela UrlBar */
 .vurl {
   display: flex;
   align-items: center;
@@ -664,7 +638,6 @@
   color: var(--vela-text-3);
 }
 
-/* Vela PlaylistMode */
 .vpm {
   display: flex;
   flex-direction: column;
@@ -761,7 +734,6 @@
   opacity: 1;
 }
 
-/* Vela DownloadRow */
 .vdlr {
   display: flex;
   align-items: center;
@@ -947,7 +919,6 @@
   height: 14px;
 }
 
-/* Verlauf: Zeile + ausklappbares Transkript-Textfeld */
 .vhist-item {
   display: flex;
   flex-direction: column;
@@ -995,7 +966,6 @@
   color: var(--vela-success);
 }
 
-/* Vela Button */
 .vbtn {
   display: inline-flex;
   align-items: center;
@@ -1051,7 +1021,6 @@
   flex-shrink: 0;
 }
 
-/* Vela Badge */
 .vbadge {
   display: inline-flex;
   align-items: center;
@@ -1088,7 +1057,6 @@
   color: var(--vela-text-2);
 }
 
-/* Vela Spinner */
 .vspin {
   display: inline-flex;
   align-items: center;
@@ -1120,7 +1088,6 @@
   color: var(--vela-text-3);
 }
 
-/* Vela Select */
 .vsel-wrap {
   position: relative;
 }
@@ -1154,7 +1121,7 @@
   color: var(--vela-text-3);
 }
 
-/* Vela Switch — saubere, weiche Animation.
+/* Smooth switch animation.
    Higher specificity (.vela-root ...) overrides the bundle, which otherwise
    moves the thumb hard via `left`. We keep `left` fixed at 2px and
    move the thumb only via transform (GPU-smooth, no jumping). */
@@ -1251,7 +1218,7 @@
   transform: translateY(0);
 }
 
-/* Podcast-Folgen-Auswahldialog (nutzt denselben .settings-overlay Backdrop) */
+/* The podcast episode dialog reuses the .settings-overlay backdrop. */
 .podpick-content {
   background: var(--vela-bg);
   border: 1px solid var(--vela-border);
@@ -1465,7 +1432,6 @@
   flex-shrink: 0;
 }
 
-/* Global overrides for Electron */
 html,
 body {
   margin: 0;

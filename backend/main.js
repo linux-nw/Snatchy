@@ -122,7 +122,6 @@ const createWindow = () => {
   mainWindow.webContents.on('will-redirect', blockForeignNavigation);
   mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
-  // Load the new Vela React app
   mainWindow.loadFile(path.join(__dirname, '..', 'frontend', 'index.html'));
 };
 
@@ -165,7 +164,6 @@ app.on('window-all-closed', () => {
   }
 });
 
-// IPC Helper
 const sendToRenderer = (channel, payload) => {
   if (!mainWindow || mainWindow.isDestroyed()) {
     return;
@@ -175,7 +173,6 @@ const sendToRenderer = (channel, payload) => {
 
 const getDefaultDownloadFolder = () => app.getPath('downloads');
 
-// --- Security helpers for navigation and IPC ---------------------------------
 const APP_PAGE = path.resolve(__dirname, '..', 'frontend', 'index.html');
 const isAppUrl = (url) => {
   try {
@@ -528,10 +525,6 @@ const sendDownloadCompleted = async (normalized, filePath, candidate, deps) => {
     thumbnailUrl,
   });
 };
-
-// ============================================
-// Transcript: subtitle extraction + Whisper fallback
-// ============================================
 
 // openai-whisper provides NO `python -m whisper` (no __main__), but the
 // console script `whisper` and the CLI entry point `whisper.transcribe:cli`.
@@ -887,11 +880,6 @@ const runTranscript = async (normalized, deps) => {
   }
 };
 
-// ============================================
-// IPC handlers - compatible with the Vela app
-// ============================================
-
-// App State
 ipcMain.handle('app:get-state', async () => {
   const deps = await getDependencyStatus();
   return {
@@ -901,12 +889,10 @@ ipcMain.handle('app:get-state', async () => {
   };
 });
 
-// Theme handling
 ipcMain.handle('app:set-theme', () => {
   return { ok: true };
 });
 
-// Folder selection
 ipcMain.handle('dialog:select-folder', async (event) => {
   if (!fromApp(event)) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -929,7 +915,6 @@ ipcMain.handle('dialog:select-folder', async (event) => {
   return result.filePaths[0];
 });
 
-// Download start
 ipcMain.handle('download:start', async (event, options) => {
   if (!fromApp(event)) return NOT_ALLOWED;
   options = options || {};
@@ -1077,7 +1062,6 @@ ipcMain.handle('podcast:resolve', async (event, url) => {
   }
 });
 
-// Download cancel
 ipcMain.handle('download:cancel', () => {
   cancelRequested = true;
   // End running resolution steps (feed fetch, headless browser).
@@ -1095,7 +1079,6 @@ ipcMain.handle('download:cancel', () => {
   return { ok: true };
 });
 
-// Folder open
 ipcMain.handle('folder:open', async (event, folderPath) => {
   if (!fromApp(event)) return NOT_ALLOWED;
   const ordner = getFolderPolicy().checkFolder(folderPath || getDefaultDownloadFolder(), {
@@ -1140,7 +1123,6 @@ ipcMain.handle('file:delete', async (event, filePath) => {
   }
 });
 
-// Window controls (for the Vela app title bar)
 ipcMain.on('window:minimize', () => {
   if (mainWindow) mainWindow.minimize();
 });

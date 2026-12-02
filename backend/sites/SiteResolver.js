@@ -38,7 +38,7 @@ class SiteResolver {
   /**
    * @param {string} _url
    * @param {Object} _context ResolveContext
-   * @returns {Promise<Array>} Media-Referenzen
+   * @returns {Promise<Array>} media references
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature for subclasses
   async resolve(_url, _context) {

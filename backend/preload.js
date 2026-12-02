@@ -6,7 +6,6 @@ const listen = (channel, callback) => {
   return () => ipcRenderer.removeListener(channel, subscription);
 };
 
-// Fenster-Steuerung
 const windowControls = {
   minimize: () => ipcRenderer.send('window:minimize'),
   maximize: () => ipcRenderer.send('window:maximize'),
@@ -30,5 +29,4 @@ contextBridge.exposeInMainWorld('snatchy', {
   onFailed: (callback) => listen('download:failed', callback),
 });
 
-// Expose window controls for the Vela app
 contextBridge.exposeInMainWorld('electron', windowControls);

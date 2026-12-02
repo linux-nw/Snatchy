@@ -2,7 +2,7 @@
 
 **Status:** 🟢 Active · Version 1.0.0
 
-Desktop app (Electron) for Windows to download video and audio via yt-dlp.
+Desktop app for Windows to download video, audio, transcripts and podcast episodes via yt-dlp.
 
 **Name:** "To snatch" means to grab. Snatchy grabs videos and music.
 
@@ -10,7 +10,7 @@ Desktop app (Electron) for Windows to download video and audio via yt-dlp.
 
 ## Download
 
-➡️ [Latest version](https://github.com/linux-nw/snatchy/releases/latest) as an installer (`Snatchy Setup x.y.z.exe`) or portable (`Snatchy x.y.z.exe`).
+Get the newest version from [Releases](https://github.com/linux-nw/Snatchy/releases/latest) as an installer (`Snatchy Setup x.y.z.exe`) or portable (`Snatchy x.y.z.exe`).
 
 Windows SmartScreen may show "Unknown publisher" on first launch because the file is not signed. Click "More info" and then "Run anyway" to start it.
 
@@ -18,9 +18,9 @@ Windows SmartScreen may show "Unknown publisher" on first launch because the fil
 
 ## Usage
 
-1. Paste a link to a video or a playlist.
-2. Choose MP4 (video) or MP3 (audio).
-3. Downloads run in a queue, progress and history are shown in the app.
+1. Paste a link to a video or a playlist, or several links, one per line.
+2. Choose Video (MP4), Audio (MP3), Transcript (TXT) or Podcast (RSS feed).
+3. Downloads run in a queue; progress and history are shown in the app.
 
 Included in the installer, you do not have to install any of these yourself: yt-dlp, ffmpeg, deno and aria2c.
 
@@ -31,37 +31,39 @@ Optional and not included:
 
 ---
 
-## Build it yourself
+## Build from source
 
-Requirements: Windows, Node.js 18 or newer.
+Requirements: Windows, Node.js 22.13 or newer.
 
 ```bash
-npm install
-npm run dist
+npm ci
+npm run fetch-binaries   # once: bundled programs with SHA-256 check
+npm start                # development
+npm run lint             # ESLint and Prettier
+npm test                 # tests
+npm run dist             # installers in dist/
 ```
-
-`npm run dist` fetches the bundled programs via `scripts/fetch-binaries.js` (with SHA-256 verification) and builds the installer and portable version into `dist/`. For development run `npm run fetch-binaries` once, then `npm start`. Tests: `npm test`.
 
 ---
 
 ## Repo structure
 
 ```
-backend/    main process, downloader, login
-frontend/   UI (renderer)
-scripts/    build and download of the bundled programs
-tests/      tests
-assets/     icons
-docs/design/ archived design system export
+frontend/      UI (renderer page, styles, design tokens)
+backend/       main process, preload, resolvers, downloader
+assets/        icons, fonts, bundled React
+scripts/       renderer build, bundled program download, syntax check
+tests/         tests
+docs/design/   archived design system export
 ```
 
-The design system is described in [docs/design/design-system.md](docs/design/design-system.md).
+How the resolver pipeline works and how to add a site is described in `ARCHITECTURE.md`.
 
 ---
 
 ## Privacy
 
-No telemetry. Downloads go directly between your computer and the respective site.
+No telemetry, no account. Downloads go directly between your computer and the respective site.
 
 ---
 
