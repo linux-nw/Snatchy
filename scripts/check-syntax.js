@@ -1,7 +1,7 @@
 /**
- * Syntax check for all CommonJS files under src/, tests/ and scripts/.
+ * Syntax check for all CommonJS files under backend/, frontend/, tests/ and scripts/.
  *
- * src/renderer.js is left out: the file contains JSX and is precompiled
+ * frontend/renderer.js is left out: the file contains JSX and is precompiled
  * by scripts/build-renderer.js (esbuild); `node --check` cannot read it.
  */
 
@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const EXCLUDED = new Set([path.join('src', 'renderer.js')]);
+const EXCLUDED = new Set([path.join('frontend', 'renderer.js')]);
 
 const collect = (dir, matches = []) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -26,7 +26,8 @@ const collect = (dir, matches = []) => {
 };
 
 const files = [
-  ...collect(path.join(root, 'src')),
+  ...collect(path.join(root, 'backend')),
+  ...collect(path.join(root, 'frontend')),
   ...collect(path.join(root, 'tests')),
   ...collect(path.join(root, 'scripts')),
 ].filter((file) => !EXCLUDED.has(path.relative(root, file)));

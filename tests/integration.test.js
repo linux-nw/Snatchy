@@ -9,13 +9,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createDefaultResolverManager } = require('../src/core/setup');
-const { createResolveContext } = require('../src/core/ResolveContext');
-const { createLogger } = require('../src/core/logger');
-const { runDownloadCascade } = require('../src/downloader/YtDlpDownloader');
-const { downloadUrlOf } = require('../src/core/types');
-const { ResolveErrorCode } = require('../src/core/errors');
-const { SiteResolver } = require('../src/sites/SiteResolver');
+const { createDefaultResolverManager } = require('../backend/core/setup');
+const { createResolveContext } = require('../backend/core/ResolveContext');
+const { createLogger } = require('../backend/core/logger');
+const { runDownloadCascade } = require('../backend/downloader/YtDlpDownloader');
+const { downloadUrlOf } = require('../backend/core/types');
+const { ResolveErrorCode } = require('../backend/core/errors');
+const { SiteResolver } = require('../backend/sites/SiteResolver');
 
 const KANDIDATEN = [{ command: 'yt-dlp', argsPrefix: [] }];
 const DEPS = { impersonateAvailable: true, ffmpegAvailable: true };

@@ -1,7 +1,7 @@
 # Architecture: Media Resolution
 
 The goal of this structure is to be able to add new sites and hosts without
-touching `src/main.js` or the downloader.
+touching `backend/main.js` or the downloader.
 
 ```
 Input URL
@@ -15,7 +15,7 @@ Input URL
 ## Directories
 
 ```
-src/
+backend/
   core/
     types.js            ResolvedMedia/MediaFormat + normalization
     errors.js           ResolveError + error codes + classification
@@ -38,7 +38,7 @@ tests/                  node:test, no additional dependencies
 A SiteResolver recognizes an overview or video page and returns
 media references. It downloads nothing and does not resolve a media URL yet.
 
-1. Create the file `src/sites/MySiteSiteResolver.js`:
+1. Create the file `backend/sites/MySiteSiteResolver.js`:
 
 ```js
 const { SiteResolver } = require("./SiteResolver");
@@ -76,7 +76,7 @@ class MySiteSiteResolver extends SiteResolver {
 module.exports = { MySiteSiteResolver };
 ```
 
-2. Add it in `src/sites/index.js` in `createSiteRegistry()` (before
+2. Add it in `backend/sites/index.js` in `createSiteRegistry()` (before
    `GenericPageSiteResolver`; the order in the array does not matter, only
    `priority` counts).
 
@@ -92,7 +92,7 @@ The manager then skips the provider step.
 A ProviderResolver gets a host URL and returns exactly one
 `ResolvedMedia` with `mediaUrl`.
 
-1. Create the file `src/providers/MyHosterProviderResolver.js`:
+1. Create the file `backend/providers/MyHosterProviderResolver.js`:
 
 ```js
 const { ProviderResolver } = require("./ProviderResolver");
@@ -126,7 +126,7 @@ class MyHosterProviderResolver extends ProviderResolver {
 module.exports = { MyHosterProviderResolver };
 ```
 
-2. Add it in `src/providers/index.js` in `createProviderRegistry()`.
+2. Add it in `backend/providers/index.js` in `createProviderRegistry()`.
 
 3. Add tests: detection, normalization, and the error codes.
 
@@ -147,7 +147,7 @@ Resolvers throw `ResolveError` with a code instead of just a text message:
 | `DEPENDENCY_MISSING` | yt-dlp/Playwright missing (addition for this project) |
 | `CANCELLED` | user cancelled, ends the pipeline immediately |
 
-`classifyMessage()` in `src/core/errors.js` maps raw yt-dlp messages to these
+`classifyMessage()` in `backend/core/errors.js` maps raw yt-dlp messages to these
 codes. If several resolvers fail, `pickMostRelevantError()` picks the error that is
 most helpful to the user (a login hint beats "nothing found").
 
@@ -157,7 +157,7 @@ most helpful to the user (a login hint beats "nothing found").
 logs every step. It is used in two places:
 
 - `ResolverManager`: try resolver candidates by priority.
-- `src/downloader/YtDlpDownloader.js`: the existing download cascade
+- `backend/downloader/YtDlpDownloader.js`: the existing download cascade
 
   1. yt-dlp candidates (with impersonation, if curl_cffi is available)
   2. age-gate bypass (only where known, currently YouTube)
@@ -192,7 +192,7 @@ auth context the cache is not used at all.
 
 ## Logging
 
-Every step goes through `src/core/logger.js`:
+Every step goes through `backend/core/logger.js`:
 
 ```
 input -> site-detected -> provider-detected -> resolver-try

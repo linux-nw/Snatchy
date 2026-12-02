@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createFolderPolicy } = require('../src/core/pathGuard');
+const { createFolderPolicy } = require('../backend/core/pathGuard');
 
 const baue = () => {
   const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'snatchy-pfad-'));

@@ -80,7 +80,7 @@ let activeDownload = null;
 let activeAbortController = null;
 
 // Registries are built once; new sites/hosts are added via
-// src/sites or src/providers, not via special cases here.
+// backend/sites or backend/providers, not via special cases here.
 const resolverManager = createDefaultResolverManager();
 // Session material stays in memory only, and only briefly.
 const sessionStore = new SessionStore();
@@ -123,7 +123,7 @@ const createWindow = () => {
   mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
   // Load the new Vela React app
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.loadFile(path.join(__dirname, '..', 'frontend', 'index.html'));
 };
 
 app.whenReady().then(() => {
@@ -176,7 +176,7 @@ const sendToRenderer = (channel, payload) => {
 const getDefaultDownloadFolder = () => app.getPath('downloads');
 
 // --- Security helpers for navigation and IPC ---------------------------------
-const APP_PAGE = path.resolve(__dirname, 'index.html');
+const APP_PAGE = path.resolve(__dirname, '..', 'frontend', 'index.html');
 const isAppUrl = (url) => {
   try {
     return path.resolve(fileURLToPath(url)).toLowerCase() === APP_PAGE.toLowerCase();
@@ -920,7 +920,7 @@ ipcMain.handle('dialog:select-folder', async (event) => {
   }
 
   // Chosen folders are released: only there may files be opened,
-  // deleted and downloads saved (see src/core/pathGuard.js).
+  // deleted and downloads saved (see backend/core/pathGuard.js).
   const freigabe = getFolderPolicy().allow(result.filePaths[0]);
   if (!freigabe.ok) {
     dialog.showErrorBox('Ordner nicht erlaubt', freigabe.error);
@@ -962,7 +962,7 @@ ipcMain.handle('download:start', async (event, options) => {
   }
 
   // Allowed: http(s) URLs and yt-dlp searches in the strict pattern ytsearch[N]:text
-  // (see src/core/urlGuard.js). Local paths, file: URLs and options as
+  // (see backend/core/urlGuard.js). Local paths, file: URLs and options as
   // input are rejected; yt-dlp always gets the input after "--".
   const safeUrl = normalizeDownloadInput(normalized.url);
   if (!safeUrl) {

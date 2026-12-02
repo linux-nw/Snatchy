@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { FallbackManager } = require('../src/core/FallbackManager');
-const { ResolveError, ResolveErrorCode } = require('../src/core/errors');
-const { createLogger } = require('../src/core/logger');
+const { FallbackManager } = require('../backend/core/FallbackManager');
+const { ResolveError, ResolveErrorCode } = require('../backend/core/errors');
+const { createLogger } = require('../backend/core/logger');
 
 const failingStage = (name, error) => ({
   name,

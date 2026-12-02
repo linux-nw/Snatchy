@@ -2,7 +2,7 @@
   "name": "snatchy",
   "version": "1.0.0",
   "description": "Modern Electron desktop GUI for yt-dlp downloads.",
-  "main": "src/main.js",
+  "main": "backend/main.js",
   "private": true,
   "type": "commonjs",
   "author": "Snatchy",
@@ -27,7 +27,8 @@
       "buildResources": "assets/icons"
     },
     "files": [
-      "src/**/*",
+      "backend/**/*",
+      "frontend/**/*",
       "assets/**/*",
       "tokens/**/*",
       "_ds_bundle.js"

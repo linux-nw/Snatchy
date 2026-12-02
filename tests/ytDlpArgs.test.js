@@ -9,7 +9,7 @@ const {
   normalizeEncoding,
   normalizeWhisperModel,
   ALLOWED_BROWSERS,
-} = require('../src/downloader/ytDlpArgs');
+} = require('../backend/downloader/ytDlpArgs');
 
 const basis = {
   url: 'https://www.youtube.com/watch?v=abc',

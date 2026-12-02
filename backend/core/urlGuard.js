@@ -11,7 +11,7 @@
  *
  * Local paths, file: URLs and anything starting with "-" (yt-dlp options)
  * are rejected. For both forms it also holds that the input always comes after
- * "--" in the yt-dlp argument list (see src/downloader/ytDlpArgs.js), so it is
+ * "--" in the yt-dlp argument list (see backend/downloader/ytDlpArgs.js), so it is
  * never read as an option.
  */
 

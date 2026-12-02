@@ -4,7 +4,7 @@ const {
   normalizeHttpUrl,
   normalizeYtSearch,
   normalizeDownloadInput,
-} = require('../src/core/urlGuard');
+} = require('../backend/core/urlGuard');
 
 test('http and https are accepted and trimmed', () => {
   assert.equal(normalizeHttpUrl('https://example.com/watch?v=1'), 'https://example.com/watch?v=1');

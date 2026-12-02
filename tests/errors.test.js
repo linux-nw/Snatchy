@@ -9,7 +9,7 @@ const {
   pickMostRelevantError,
   isUnsupportedUrl,
   looksLikeBlock,
-} = require('../src/core/errors');
+} = require('../backend/core/errors');
 
 test('classifyMessage detects auth errors', () => {
   assert.equal(

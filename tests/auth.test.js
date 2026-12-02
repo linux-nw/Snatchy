@@ -7,10 +7,10 @@ const {
   hasAuth,
   requireAuth,
   sessionExpired,
-} = require('../src/auth/AuthContext');
-const { SessionStore } = require('../src/auth/SessionStore');
-const { createResolveContext, describeContext } = require('../src/core/ResolveContext');
-const { ResolveErrorCode } = require('../src/core/errors');
+} = require('../backend/auth/AuthContext');
+const { SessionStore } = require('../backend/auth/SessionStore');
+const { createResolveContext, describeContext } = require('../backend/core/ResolveContext');
+const { ResolveErrorCode } = require('../backend/core/errors');
 
 test('without input there is no auth', () => {
   const auth = createAuthContext();

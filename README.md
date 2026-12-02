@@ -47,7 +47,8 @@ npm run dist
 ## Repo structure
 
 ```
-src/        app (main process, UI, downloader, login)
+backend/    main process, downloader, login
+frontend/   UI (renderer)
 scripts/    build and download of the bundled programs
 tests/      tests
 assets/     icons

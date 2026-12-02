@@ -4,11 +4,11 @@ const assert = require('node:assert/strict');
 const {
   PodcastFeedSiteResolver,
   looksLikePodcastFeed,
-} = require('../src/sites/PodcastFeedSiteResolver');
-const { GenericPageSiteResolver } = require('../src/sites/GenericPageSiteResolver');
-const { createSiteRegistry } = require('../src/sites');
-const { createResolveContext } = require('../src/core/ResolveContext');
-const { ResolveErrorCode } = require('../src/core/errors');
+} = require('../backend/sites/PodcastFeedSiteResolver');
+const { GenericPageSiteResolver } = require('../backend/sites/GenericPageSiteResolver');
+const { createSiteRegistry } = require('../backend/sites');
+const { createResolveContext } = require('../backend/core/ResolveContext');
+const { ResolveErrorCode } = require('../backend/core/errors');
 
 const FEED_XML = `<?xml version="1.0"?>
 <rss version="2.0">

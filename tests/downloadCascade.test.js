@@ -1,7 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { runDownloadCascade, buildFailureMessage } = require('../src/downloader/YtDlpDownloader');
+const {
+  runDownloadCascade,
+  buildFailureMessage,
+} = require('../backend/downloader/YtDlpDownloader');
 
 const KANDIDATEN = [
   { command: 'yt-dlp', argsPrefix: [] },

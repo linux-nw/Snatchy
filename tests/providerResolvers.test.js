@@ -1,12 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { DirectMediaProviderResolver } = require('../src/providers/DirectMediaProviderResolver');
-const { YtDlpProviderResolver } = require('../src/providers/YtDlpProviderResolver');
-const { PlaywrightProviderResolver } = require('../src/providers/PlaywrightProviderResolver');
-const { createProviderRegistry } = require('../src/providers');
-const { createResolveContext } = require('../src/core/ResolveContext');
-const { ResolveErrorCode } = require('../src/core/errors');
+const { DirectMediaProviderResolver } = require('../backend/providers/DirectMediaProviderResolver');
+const { YtDlpProviderResolver } = require('../backend/providers/YtDlpProviderResolver');
+const { PlaywrightProviderResolver } = require('../backend/providers/PlaywrightProviderResolver');
+const { createProviderRegistry } = require('../backend/providers');
+const { createResolveContext } = require('../backend/core/ResolveContext');
+const { ResolveErrorCode } = require('../backend/core/errors');
 
 test('ProviderResolver detection: direct media files', () => {
   const resolver = new DirectMediaProviderResolver();

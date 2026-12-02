@@ -11,7 +11,7 @@ module.exports = tseslint.config(
       'release/',
       'build/',
       'vendor/',
-      'src/generated/',
+      'frontend/generated/',
       'assets/lib/',
       '_ds_bundle.js',
       'cards/',
@@ -28,7 +28,7 @@ module.exports = tseslint.config(
   { files: ['**/*.js'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
   // The renderer is a browser page; React and ReactDOM come from script tags, not from imports.
   {
-    files: ['src/renderer.js'],
+    files: ['frontend/**/*.js'],
     languageOptions: {
       globals: { ...globals.browser, React: 'readonly', ReactDOM: 'readonly' },
     },

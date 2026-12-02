@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { ResolverRegistry } = require('../src/core/registry');
+const { ResolverRegistry } = require('../backend/core/registry');
 
 const stub = (name, priority, canHandle = () => true) => ({
   name,

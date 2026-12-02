@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { ResolverCache, assertCacheable } = require('../src/cache/ResolverCache');
+const { ResolverCache, assertCacheable } = require('../backend/cache/ResolverCache');
 
 test('values expire after the TTL', () => {
   let jetzt = 0;

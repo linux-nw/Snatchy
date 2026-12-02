@@ -1,10 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createLogger, redact, redactUrl, redactHeaders, REDACTED } = require('../src/core/logger');
-const { createResolveContext } = require('../src/core/ResolveContext');
-const { ResolverManager } = require('../src/core/ResolverManager');
-const { ResolverRegistry } = require('../src/core/registry');
+const {
+  createLogger,
+  redact,
+  redactUrl,
+  redactHeaders,
+  REDACTED,
+} = require('../backend/core/logger');
+const { createResolveContext } = require('../backend/core/ResolveContext');
+const { ResolverManager } = require('../backend/core/ResolverManager');
+const { ResolverRegistry } = require('../backend/core/registry');
 
 const GEHEIMNISSE = ['streng-geheim', 'sid=abc123', 'Bearer xyz', 'hunter2', 'eyJhbGciOi'];
 

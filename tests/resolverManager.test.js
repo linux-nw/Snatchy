@@ -1,13 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { ResolverManager } = require('../src/core/ResolverManager');
-const { createDefaultResolverManager } = require('../src/core/setup');
-const { ResolverRegistry } = require('../src/core/registry');
-const { ResolverCache } = require('../src/cache/ResolverCache');
-const { createResolveContext } = require('../src/core/ResolveContext');
-const { createLogger } = require('../src/core/logger');
-const { ResolveError, ResolveErrorCode } = require('../src/core/errors');
+const { ResolverManager } = require('../backend/core/ResolverManager');
+const { createDefaultResolverManager } = require('../backend/core/setup');
+const { ResolverRegistry } = require('../backend/core/registry');
+const { ResolverCache } = require('../backend/cache/ResolverCache');
+const { createResolveContext } = require('../backend/core/ResolveContext');
+const { createLogger } = require('../backend/core/logger');
+const { ResolveError, ResolveErrorCode } = require('../backend/core/errors');
 
 const siteStub = (name, priority, resolve, canHandle = () => true) => ({
   name,
