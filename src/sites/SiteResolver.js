@@ -15,14 +15,14 @@
  * see ARCHITECTURE.md.
  */
 
-const { isHttpUrl } = require("../core/types");
+const { isHttpUrl } = require('../core/types');
 
 class SiteResolver {
   /**
    * @param {{ name: string, priority?: number }} options
    */
   constructor(options = {}) {
-    if (!options.name) throw new TypeError("SiteResolver: name missing.");
+    if (!options.name) throw new TypeError('SiteResolver: name missing.');
     this.name = options.name;
     this.priority = Number.isFinite(options.priority) ? options.priority : 50;
   }
@@ -40,6 +40,7 @@ class SiteResolver {
    * @param {Object} _context ResolveContext
    * @returns {Promise<Array>} Media-Referenzen
    */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature for subclasses
   async resolve(_url, _context) {
     throw new Error(`SiteResolver "${this.name}": resolve() is not implemented.`);
   }

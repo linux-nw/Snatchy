@@ -6,11 +6,11 @@
  * no longer matters here.
  */
 
-const { runDownloadCascade, buildFailureMessage } = require("./YtDlpDownloader");
-const ytDlpArgs = require("./ytDlpArgs");
+const { runDownloadCascade, buildFailureMessage } = require('./YtDlpDownloader');
+const ytDlpArgs = require('./ytDlpArgs');
 
 module.exports = {
   runDownloadCascade,
   buildFailureMessage,
-  ...ytDlpArgs
+  ...ytDlpArgs,
 };

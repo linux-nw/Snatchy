@@ -10,12 +10,12 @@
  * goes first, this one catches the rest.
  */
 
-const { SiteResolver } = require("./SiteResolver");
-const { isHttpUrl } = require("../core/types");
+const { SiteResolver } = require('./SiteResolver');
+const { isHttpUrl } = require('../core/types');
 
 class GenericPageSiteResolver extends SiteResolver {
   constructor() {
-    super({ name: "generic-page", priority: 1 });
+    super({ name: 'generic-page', priority: 1 });
   }
 
   canHandle(url) {

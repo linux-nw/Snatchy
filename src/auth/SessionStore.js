@@ -12,7 +12,7 @@
  * resolver.
  */
 
-const crypto = require("node:crypto");
+const crypto = require('node:crypto');
 
 const DEFAULT_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
@@ -21,9 +21,11 @@ class SessionStore {
    * @param {{ ttlMs?: number, maxEntries?: number, now?: () => number }} [options]
    */
   constructor(options = {}) {
-    this.ttlMs = Number.isFinite(options.ttlMs) && options.ttlMs > 0 ? options.ttlMs : DEFAULT_TTL_MS;
-    this.maxEntries = Number.isFinite(options.maxEntries) && options.maxEntries > 0 ? options.maxEntries : 20;
-    this._now = typeof options.now === "function" ? options.now : () => Date.now();
+    this.ttlMs =
+      Number.isFinite(options.ttlMs) && options.ttlMs > 0 ? options.ttlMs : DEFAULT_TTL_MS;
+    this.maxEntries =
+      Number.isFinite(options.maxEntries) && options.maxEntries > 0 ? options.maxEntries : 20;
+    this._now = typeof options.now === 'function' ? options.now : () => Date.now();
     /** @type {Map<string, {expiresAt: number, data: Object}>} */
     this._entries = new Map();
   }
@@ -46,8 +48,8 @@ class SessionStore {
    * @param {{ ttlMs?: number }} [options]
    */
   set(sessionId, data = {}, options = {}) {
-    if (typeof sessionId !== "string" || !sessionId) {
-      throw new TypeError("SessionStore.set: sessionId missing.");
+    if (typeof sessionId !== 'string' || !sessionId) {
+      throw new TypeError('SessionStore.set: sessionId missing.');
     }
     this._evictExpired();
     if (this._entries.size >= this.maxEntries && !this._entries.has(sessionId)) {

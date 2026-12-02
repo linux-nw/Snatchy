@@ -9,19 +9,37 @@
 // Allowed character sets for file names (= Python codec names, passed to PYTHONIOENCODING).
 // "system" leaves the environment untouched. Unknown values -> utf-8.
 const ALLOWED_ENCODINGS = new Set([
-  "system", "utf-8", "utf-8-sig", "utf-16", "ascii",
-  "cp1252", "latin-1", "iso-8859-15", "cp437", "cp850", "mac-roman"
+  'system',
+  'utf-8',
+  'utf-8-sig',
+  'utf-16',
+  'ascii',
+  'cp1252',
+  'latin-1',
+  'iso-8859-15',
+  'cp437',
+  'cp850',
+  'mac-roman',
 ]);
-const normalizeEncoding = (enc) => (ALLOWED_ENCODINGS.has(enc) ? enc : "utf-8");
+const normalizeEncoding = (enc) => (ALLOWED_ENCODINGS.has(enc) ? enc : 'utf-8');
 
 // Browsers whose cookies yt-dlp can read via --cookies-from-browser.
 const ALLOWED_BROWSERS = new Set([
-  "none", "chrome", "firefox", "edge", "brave", "opera", "vivaldi", "chromium", "safari", "whale"
+  'none',
+  'chrome',
+  'firefox',
+  'edge',
+  'brave',
+  'opera',
+  'vivaldi',
+  'chromium',
+  'safari',
+  'whale',
 ]);
 
 // Whisper models (speech -> text). Larger = more accurate but slower. Default: base.
-const ALLOWED_WHISPER_MODELS = new Set(["tiny", "base", "small", "medium", "large"]);
-const normalizeWhisperModel = (m) => (ALLOWED_WHISPER_MODELS.has(m) ? m : "base");
+const ALLOWED_WHISPER_MODELS = new Set(['tiny', 'base', 'small', 'medium', 'large']);
+const normalizeWhisperModel = (m) => (ALLOWED_WHISPER_MODELS.has(m) ? m : 'base');
 
 /**
  * Returns domain-specific extractor-args for stage 2 of the retry cascade,
@@ -31,7 +49,7 @@ const normalizeWhisperModel = (m) => (ALLOWED_WHISPER_MODELS.has(m) ? m : "base"
  */
 const getAgeGateExtraArgs = (url) => {
   if (/(?:^|\.)youtube\.com|youtu\.be/i.test(url)) {
-    return ["--extractor-args", "youtube:skip=age_gate"];
+    return ['--extractor-args', 'youtube:skip=age_gate'];
   }
   return null;
 };
@@ -41,57 +59,68 @@ const getAgeGateExtraArgs = (url) => {
  * @param {Object} options
  * @returns {string[]}
  */
-const buildYtDlpArgs = ({ url, format, quality, audioQuality, playlistMode, outputFolder, cookiesBrowser, impersonate, embedCoverArt, aria2Path }) => {
+const buildYtDlpArgs = ({
+  url,
+  format,
+  quality,
+  audioQuality,
+  playlistMode,
+  outputFolder,
+  cookiesBrowser,
+  impersonate,
+  embedCoverArt,
+  aria2Path,
+}) => {
   const args = [
-    "--newline",
-    "--no-colors",
-    "--ignore-config",
-    "--retries",
-    "10",
-    "--fragment-retries",
-    "10",
+    '--newline',
+    '--no-colors',
+    '--ignore-config',
+    '--retries',
+    '10',
+    '--fragment-retries',
+    '10',
     // Since 2026.08 yt-dlp needs a real JS interpreter to solve the YouTube
     // signature cipher (n-sig); without it streams stay throttled
     // hard on the server side (short burst, then hardly any throughput). "deno" is
     // the default but rarely present - "node" works practically everywhere
     // Node.js is already installed, and is otherwise ignored without effect.
-    "--js-runtimes",
-    "node",
+    '--js-runtimes',
+    'node',
     // Download several segments at once instead of one after another: YouTube throttles
     // per segment after a short burst (ramp throttle), many parallel
     // segments add up their burst phases to noticeably more throughput.
-    "--concurrent-fragments",
-    "16",
+    '--concurrent-fragments',
+    '16',
     // Smaller chunks = more frequent resets of the throttling before it kicks in.
-    "--http-chunk-size",
-    "2M",
-    "--paths",
+    '--http-chunk-size',
+    '2M',
+    '--paths',
     outputFolder,
-    "--output",
-    "%(title).180B.%(ext)s",
-    "--progress-template",
-    "download:%(progress._percent_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress._speed_str)s|%(progress._eta_str)s"
+    '--output',
+    '%(title).180B.%(ext)s',
+    '--progress-template',
+    'download:%(progress._percent_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress._speed_str)s|%(progress._eta_str)s',
   ];
 
-  if (format === "mp3") {
+  if (format === 'mp3') {
     args.push(
-      "--format",
-      "bestaudio/best",
-      "--extract-audio",
-      "--audio-format",
-      "mp3",
-      "--audio-quality",
-      audioQuality && audioQuality !== "undefined" ? audioQuality : "0"
+      '--format',
+      'bestaudio/best',
+      '--extract-audio',
+      '--audio-format',
+      'mp3',
+      '--audio-quality',
+      audioQuality && audioQuality !== 'undefined' ? audioQuality : '0',
     );
     // Embed the video thumbnail as cover art in the MP3 (ID3 APIC), if requested.
     if (embedCoverArt) {
-      args.push("--embed-thumbnail");
+      args.push('--embed-thumbnail');
     }
-  } else if (format === "audio-raw") {
+  } else if (format === 'audio-raw') {
     // Only for the internal Whisper preparation: best audio without ffmpeg re-encode.
     // Whisper downsamples to 16 kHz mono internally anyway, an MP3 re-encode
     // at best quality beforehand only costs time without any benefit.
-    args.push("--format", "bestaudio/best");
+    args.push('--format', 'bestaudio/best');
   } else {
     // Robust format selection with several fallbacks (separated by "/") so that
     // as many sites as possible work, including those without separate video/audio
@@ -100,36 +129,31 @@ const buildYtDlpArgs = ({ url, format, quality, audioQuality, playlistMode, outp
     //   2. best single format up to the desired height (progressive)
     //   3. best video + best audio without height limit
     //   4. any best format ("best" / "b")
-    let formatString = "bestvideo*+bestaudio/best";
-    if (quality && quality !== "best" && quality !== "undefined") {
+    let formatString = 'bestvideo*+bestaudio/best';
+    if (quality && quality !== 'best' && quality !== 'undefined') {
       formatString = `bestvideo*[height<=${quality}]+bestaudio/best[height<=${quality}]/bestvideo*+bestaudio/best`;
     }
-    args.push(
-      "--format",
-      formatString,
-      "--merge-output-format",
-      "mp4"
-    );
+    args.push('--format', formatString, '--merge-output-format', 'mp4');
     // --embed-chapters embeds chapter marks where the site provides them
     // (e.g. YouTube chapters, Twitch VOD markers), no-op otherwise, costs nothing.
-    args.push("--embed-subs", "--embed-metadata", "--embed-chapters");
+    args.push('--embed-subs', '--embed-metadata', '--embed-chapters');
     // Embed the video thumbnail as cover art (attached-pic stream in the MP4),
     // just like with MP3. The same setting applies to both formats.
     if (embedCoverArt) {
-      args.push("--embed-thumbnail");
+      args.push('--embed-thumbnail');
     }
   }
 
-  if (playlistMode === "single-video") {
-    args.push("--no-playlist");
+  if (playlistMode === 'single-video') {
+    args.push('--no-playlist');
   }
 
-  if (playlistMode === "playlist-combined") {
-    args.push("--yes-playlist", "--concat-playlist", "always");
+  if (playlistMode === 'playlist-combined') {
+    args.push('--yes-playlist', '--concat-playlist', 'always');
   }
 
-  if (playlistMode === "playlist-items") {
-    args.push("--yes-playlist");
+  if (playlistMode === 'playlist-items') {
+    args.push('--yes-playlist');
   }
 
   // aria2c with several real parallel TCP connections for plain HTTP/FTP
@@ -141,9 +165,12 @@ const buildYtDlpArgs = ({ url, format, quality, audioQuality, playlistMode, outp
   // segments already run individually there and aria2c would only add overhead per segment.
   if (aria2Path) {
     args.push(
-      "--downloader", aria2Path,
-      "--downloader", "dash,m3u8:native",
-      "--downloader-args", "aria2c:-x 16 -s 16 -k 1M"
+      '--downloader',
+      aria2Path,
+      '--downloader',
+      'dash,m3u8:native',
+      '--downloader-args',
+      'aria2c:-x 16 -s 16 -k 1M',
     );
   }
 
@@ -152,13 +179,13 @@ const buildYtDlpArgs = ({ url, format, quality, audioQuality, playlistMode, outp
   //   and thereby gets around anti-bot/Cloudflare blocks (403/410/429 ...) on many sites.
   // - Cookies from the browser unlock login/age restrictions.
   if (impersonate) {
-    args.push("--impersonate", "chrome");
+    args.push('--impersonate', 'chrome');
   }
-  if (cookiesBrowser && cookiesBrowser !== "none") {
-    args.push("--cookies-from-browser", cookiesBrowser);
+  if (cookiesBrowser && cookiesBrowser !== 'none') {
+    args.push('--cookies-from-browser', cookiesBrowser);
   }
 
-  args.push("--", url); // "--": the URL is never read as an option
+  args.push('--', url); // "--": the URL is never read as an option
   return args;
 };
 
@@ -169,25 +196,26 @@ const buildYtDlpArgs = ({ url, format, quality, audioQuality, playlistMode, outp
  */
 const buildSubtitleArgs = ({ url, subLangs, outputFolder, cookiesBrowser, impersonate }) => {
   const args = [
-    "--newline",
-    "--no-colors",
-    "--ignore-config",
-    "--no-playlist",
-    "--skip-download",
-    "--write-subs",
-    "--write-auto-subs",
-    "--sub-langs",
+    '--newline',
+    '--no-colors',
+    '--ignore-config',
+    '--no-playlist',
+    '--skip-download',
+    '--write-subs',
+    '--write-auto-subs',
+    '--sub-langs',
     subLangs,
-    "--sub-format",
-    "vtt/srt/best",
-    "--paths",
+    '--sub-format',
+    'vtt/srt/best',
+    '--paths',
     outputFolder,
-    "--output",
-    "%(title).180B.%(ext)s"
+    '--output',
+    '%(title).180B.%(ext)s',
   ];
-  if (impersonate) args.push("--impersonate", "chrome");
-  if (cookiesBrowser && cookiesBrowser !== "none") args.push("--cookies-from-browser", cookiesBrowser);
-  args.push("--", url); // "--": the URL is never read as an option
+  if (impersonate) args.push('--impersonate', 'chrome');
+  if (cookiesBrowser && cookiesBrowser !== 'none')
+    args.push('--cookies-from-browser', cookiesBrowser);
+  args.push('--', url); // "--": the URL is never read as an option
   return args;
 };
 
@@ -198,10 +226,11 @@ const buildSubtitleArgs = ({ url, subLangs, outputFolder, cookiesBrowser, impers
  * @returns {string[]}
  */
 const buildPrintArgs = ({ field, url, cookiesBrowser, impersonate }) => {
-  const args = ["--skip-download", "--no-playlist", "--print", field];
-  if (impersonate) args.push("--impersonate", "chrome");
-  if (cookiesBrowser && cookiesBrowser !== "none") args.push("--cookies-from-browser", cookiesBrowser);
-  args.push("--", url); // "--": the URL is never read as an option
+  const args = ['--skip-download', '--no-playlist', '--print', field];
+  if (impersonate) args.push('--impersonate', 'chrome');
+  if (cookiesBrowser && cookiesBrowser !== 'none')
+    args.push('--cookies-from-browser', cookiesBrowser);
+  args.push('--', url); // "--": the URL is never read as an option
   return args;
 };
 
@@ -214,5 +243,5 @@ module.exports = {
   getAgeGateExtraArgs,
   buildYtDlpArgs,
   buildSubtitleArgs,
-  buildPrintArgs
+  buildPrintArgs,
 };

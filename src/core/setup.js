@@ -6,11 +6,11 @@
  * createResolveContext().
  */
 
-const { ResolverManager } = require("./ResolverManager");
-const { ResolverCache } = require("../cache/ResolverCache");
-const { createSiteRegistry } = require("../sites");
-const { createProviderRegistry } = require("../providers");
-const { nullLogger } = require("./logger");
+const { ResolverManager } = require('./ResolverManager');
+const { ResolverCache } = require('../cache/ResolverCache');
+const { createSiteRegistry } = require('../sites');
+const { createProviderRegistry } = require('../providers');
+const { nullLogger } = require('./logger');
 
 /**
  * @param {Object} [options]
@@ -21,14 +21,15 @@ const { nullLogger } = require("./logger");
  * @param {Object} [options.logger]
  * @returns {ResolverManager}
  */
-const createDefaultResolverManager = (options = {}) => new ResolverManager({
-  sites: createSiteRegistry({ extra: options.extraSites }),
-  providers: createProviderRegistry({
-    extra: options.extraProviders,
-    findStream: options.findStream
-  }),
-  cache: options.cache === undefined ? new ResolverCache() : options.cache,
-  logger: options.logger || nullLogger()
-});
+const createDefaultResolverManager = (options = {}) =>
+  new ResolverManager({
+    sites: createSiteRegistry({ extra: options.extraSites }),
+    providers: createProviderRegistry({
+      extra: options.extraProviders,
+      findStream: options.findStream,
+    }),
+    cache: options.cache === undefined ? new ResolverCache() : options.cache,
+    logger: options.logger || nullLogger(),
+  });
 
 module.exports = { createDefaultResolverManager };

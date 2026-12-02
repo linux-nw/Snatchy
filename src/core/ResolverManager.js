@@ -13,18 +13,18 @@
  * - cache intermediate results as long as no auth is involved.
  */
 
-const { ResolverRegistry } = require("./registry");
-const { FallbackManager } = require("./FallbackManager");
-const { STEP, nullLogger } = require("./logger");
-const { normalizeMedia, isHttpUrl, downloadUrlOf } = require("./types");
+const { ResolverRegistry } = require('./registry');
+const { FallbackManager } = require('./FallbackManager');
+const { STEP, nullLogger } = require('./logger');
+const { normalizeMedia, isHttpUrl, downloadUrlOf } = require('./types');
 const {
   ResolveError,
   ResolveErrorCode,
   toResolveError,
-  pickMostRelevantError
-} = require("./errors");
-const { hasAuth } = require("../auth/AuthContext");
-const { ResolverCache } = require("../cache/ResolverCache");
+  pickMostRelevantError,
+} = require('./errors');
+const { hasAuth } = require('../auth/AuthContext');
+const { ResolverCache } = require('../cache/ResolverCache');
 
 /**
  * Merges the reference from the SiteResolver with the provider result.
@@ -36,15 +36,16 @@ const { ResolverCache } = require("../cache/ResolverCache");
  * @param {Object} resolved Result of the ProviderResolver
  * @param {string} url      resolved provider URL
  */
-const mergeWithBase = (base, resolved, url) => normalizeMedia(
-  {
-    ...base,
-    ...resolved,
-    sourceUrl: base.sourceUrl || resolved.sourceUrl || url,
-    meta: (base.meta || resolved.meta) ? { ...base.meta, ...resolved.meta } : undefined
-  },
-  { sourceUrl: url }
-);
+const mergeWithBase = (base, resolved, url) =>
+  normalizeMedia(
+    {
+      ...base,
+      ...resolved,
+      sourceUrl: base.sourceUrl || resolved.sourceUrl || url,
+      meta: base.meta || resolved.meta ? { ...base.meta, ...resolved.meta } : undefined,
+    },
+    { sourceUrl: url },
+  );
 
 class ResolverManager {
   /**
@@ -55,8 +56,8 @@ class ResolverManager {
    * @param {Object} [options.logger]
    */
   constructor(options = {}) {
-    this.sites = options.sites || new ResolverRegistry({ kind: "SiteResolver" });
-    this.providers = options.providers || new ResolverRegistry({ kind: "ProviderResolver" });
+    this.sites = options.sites || new ResolverRegistry({ kind: 'SiteResolver' });
+    this.providers = options.providers || new ResolverRegistry({ kind: 'ProviderResolver' });
     this.cache = options.cache === undefined ? null : options.cache;
     this.logger = options.logger || nullLogger();
   }
@@ -103,42 +104,49 @@ class ResolverManager {
     if (candidates.length === 0) {
       throw new ResolveError(
         ResolveErrorCode.UNSUPPORTED_URL,
-        "Kein SiteResolver für diese URL registriert.",
-        { url }
+        'Kein SiteResolver für diese URL registriert.',
+        { url },
       );
     }
 
     const fallback = new FallbackManager({ logger });
-    const result = await fallback.run(candidates.map((resolver) => ({
-      name: resolver.name,
-      run: async () => {
-        if (context.throwIfAborted) context.throwIfAborted();
-        const raw = await resolver.resolve(url, context);
-        const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
-        const media = list.map((item) => normalizeMedia(item, {
-          sourceUrl: url,
-          resolver: resolver.name
-        }));
-        return media.length ? media : null;
-      }
-    })));
+    const result = await fallback.run(
+      candidates.map((resolver) => ({
+        name: resolver.name,
+        run: async () => {
+          if (context.throwIfAborted) context.throwIfAborted();
+          const raw = await resolver.resolve(url, context);
+          const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+          const media = list.map((item) =>
+            normalizeMedia(item, {
+              sourceUrl: url,
+              resolver: resolver.name,
+            }),
+          );
+          return media.length ? media : null;
+        },
+      })),
+    );
 
     if (!result.ok) {
-      throw result.error || new ResolveError(
-        ResolveErrorCode.EXTRACTION_FAILED,
-        "Kein SiteResolver konnte die Seite auswerten.",
-        { url }
+      throw (
+        result.error ||
+        new ResolveError(
+          ResolveErrorCode.EXTRACTION_FAILED,
+          'Kein SiteResolver konnte die Seite auswerten.',
+          { url },
+        )
       );
     }
 
     logger.step(STEP.SITE_DETECTED, {
       site: result.stage,
       url,
-      count: result.value.length
+      count: result.value.length,
     });
 
     const cache = this._cacheFor(context);
-    if (cache) cache.rememberDetection("site", url, result.stage);
+    if (cache) cache.rememberDetection('site', url, result.stage);
 
     return result.value;
   }
@@ -157,7 +165,7 @@ class ResolverManager {
     const base = options.base || {};
 
     const cache = this._cacheFor(context);
-    const cacheKey = ResolverCache.keyFor("provider", url);
+    const cacheKey = ResolverCache.keyFor('provider', url);
     if (cache) {
       const cached = cache.get(cacheKey);
       if (cached) {
@@ -170,30 +178,35 @@ class ResolverManager {
     if (candidates.length === 0) {
       throw new ResolveError(
         ResolveErrorCode.UNSUPPORTED_URL,
-        "Kein ProviderResolver für diese URL registriert.",
-        { url }
+        'Kein ProviderResolver für diese URL registriert.',
+        { url },
       );
     }
 
     const fallback = new FallbackManager({ logger });
-    const result = await fallback.run(candidates.map((resolver) => ({
-      name: resolver.name,
-      run: async () => {
-        if (context.throwIfAborted) context.throwIfAborted();
-        const raw = await resolver.resolve(url, context);
-        if (!raw) return null;
-        return normalizeMedia(raw, {
-          sourceUrl: base.sourceUrl || url,
-          resolver: resolver.name
-        });
-      }
-    })));
+    const result = await fallback.run(
+      candidates.map((resolver) => ({
+        name: resolver.name,
+        run: async () => {
+          if (context.throwIfAborted) context.throwIfAborted();
+          const raw = await resolver.resolve(url, context);
+          if (!raw) return null;
+          return normalizeMedia(raw, {
+            sourceUrl: base.sourceUrl || url,
+            resolver: resolver.name,
+          });
+        },
+      })),
+    );
 
     if (!result.ok) {
-      throw result.error || new ResolveError(
-        ResolveErrorCode.EXTRACTION_FAILED,
-        "Kein ProviderResolver konnte die URL auflösen.",
-        { url }
+      throw (
+        result.error ||
+        new ResolveError(
+          ResolveErrorCode.EXTRACTION_FAILED,
+          'Kein ProviderResolver konnte die URL auflösen.',
+          { url },
+        )
       );
     }
 
@@ -202,7 +215,7 @@ class ResolverManager {
     logger.step(STEP.PROVIDER_DETECTED, {
       resolver: result.stage,
       provider: media.provider || null,
-      url: media.mediaUrl || url
+      url: media.mediaUrl || url,
     });
 
     if (cache && !media.requiresAuth) cache.set(cacheKey, media);
@@ -238,27 +251,32 @@ class ResolverManager {
       }
       const target = reference.providerUrl || reference.sourceUrl;
       try {
-        resolved.push(await this.resolveProvider(target, context, {
-          base: reference,
-          only: options.providers
-        }));
+        resolved.push(
+          await this.resolveProvider(target, context, {
+            base: reference,
+            only: options.providers,
+          }),
+        );
       } catch (err) {
         const error = toResolveError(err, { url: target });
         errors.push(error);
         logger.step(STEP.RESOLVER_FAIL, {
           url: target,
           code: error.code,
-          message: error.message
+          message: error.message,
         });
         if (error.code === ResolveErrorCode.CANCELLED) throw error;
       }
     }
 
     if (resolved.length === 0) {
-      throw pickMostRelevantError(errors) || new ResolveError(
-        ResolveErrorCode.EXTRACTION_FAILED,
-        "Es konnte kein Medium aufgelöst werden.",
-        { url }
+      throw (
+        pickMostRelevantError(errors) ||
+        new ResolveError(
+          ResolveErrorCode.EXTRACTION_FAILED,
+          'Es konnte kein Medium aufgelöst werden.',
+          { url },
+        )
       );
     }
 
@@ -266,7 +284,7 @@ class ResolverManager {
       url,
       count: resolved.length,
       provider: resolved[0].provider || null,
-      message: errors.length ? `${errors.length} Kandidat(en) fehlgeschlagen` : undefined
+      message: errors.length ? `${errors.length} Kandidat(en) fehlgeschlagen` : undefined,
     });
 
     return resolved;
@@ -284,14 +302,14 @@ class ResolverManager {
   }
 
   _assertUsableUrl(url) {
-    if (typeof url !== "string" || !url.trim()) {
-      throw new ResolveError(ResolveErrorCode.UNSUPPORTED_URL, "Es wurde keine URL übergeben.");
+    if (typeof url !== 'string' || !url.trim()) {
+      throw new ResolveError(ResolveErrorCode.UNSUPPORTED_URL, 'Es wurde keine URL übergeben.');
     }
     if (!isHttpUrl(url)) {
       throw new ResolveError(
         ResolveErrorCode.UNSUPPORTED_URL,
         `Keine gültige http(s)-URL: ${url}`,
-        { url }
+        { url },
       );
     }
   }

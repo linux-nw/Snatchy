@@ -11,12 +11,12 @@
  * something better for a site registers a resolver with higher priority.
  */
 
-const { ProviderResolver } = require("./ProviderResolver");
-const { isHttpUrl } = require("../core/types");
+const { ProviderResolver } = require('./ProviderResolver');
+const { isHttpUrl } = require('../core/types');
 
 class YtDlpProviderResolver extends ProviderResolver {
   constructor() {
-    super({ name: "yt-dlp", priority: 10 });
+    super({ name: 'yt-dlp', priority: 10 });
   }
 
   canHandle(url) {
@@ -29,18 +29,18 @@ class YtDlpProviderResolver extends ProviderResolver {
    * @returns {Promise<Object>} ResolvedMedia
    */
   async resolve(url, context = {}) {
-    const auth = context.auth || { type: "none" };
+    const auth = context.auth || { type: 'none' };
     return {
       sourceUrl: url,
       mediaUrl: url,
-      provider: "yt-dlp",
+      provider: 'yt-dlp',
       // The actual format choice is made by yt-dlp at download time based on the
       // user settings (quality, mp3/mp4), not by this resolver.
       meta: {
-        handoff: "yt-dlp",
+        handoff: 'yt-dlp',
         // Only the kind of auth, never its content.
-        authType: auth.type
-      }
+        authType: auth.type,
+      },
     };
   }
 }

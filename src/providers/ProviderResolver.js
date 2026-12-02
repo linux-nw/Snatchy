@@ -13,14 +13,14 @@
  * - no circumvention of access protection and no DRM decryption.
  */
 
-const { isHttpUrl } = require("../core/types");
+const { isHttpUrl } = require('../core/types');
 
 class ProviderResolver {
   /**
    * @param {{ name: string, priority?: number }} options
    */
   constructor(options = {}) {
-    if (!options.name) throw new TypeError("ProviderResolver: name missing.");
+    if (!options.name) throw new TypeError('ProviderResolver: name missing.');
     this.name = options.name;
     this.priority = Number.isFinite(options.priority) ? options.priority : 50;
   }
@@ -38,6 +38,7 @@ class ProviderResolver {
    * @param {Object} _context ResolveContext
    * @returns {Promise<Object>} ResolvedMedia
    */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature for subclasses
   async resolve(_url, _context) {
     throw new Error(`ProviderResolver "${this.name}": resolve() is not implemented.`);
   }

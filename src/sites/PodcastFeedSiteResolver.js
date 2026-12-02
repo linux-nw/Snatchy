@@ -12,23 +12,27 @@
  * the same MP3 pipeline.
  */
 
-const { SiteResolver } = require("./SiteResolver");
-const { ResolveError, ResolveErrorCode } = require("../core/errors");
-const { hostOf, isHttpUrl } = require("../core/types");
+const { SiteResolver } = require('./SiteResolver');
+const { ResolveError, ResolveErrorCode } = require('../core/errors');
+const { hostOf, isHttpUrl } = require('../core/types');
 
 // Limit against accidentally queuing huge feeds (some have 1000+
 // episodes). Deliberately high so that the episode selection in the UI can show
 // the complete list even for a long archive.
 const MAX_PODCAST_EPISODES = 300;
 
-const decodeXmlEntities = (s) => String(s || "")
-  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-  .replace(/&quot;/g, "\"").replace(/&#0?39;/g, "'")
-  .trim();
+const decodeXmlEntities = (s) =>
+  String(s || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .trim();
 
 const extractTag = (block, tag) => {
-  const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+  const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
   return m ? decodeXmlEntities(m[1]) : null;
 };
 
@@ -41,7 +45,10 @@ const extractImage = (block) => {
 /** <itunes:duration> in seconds, accepts "83", "1:23" and "01:02:03". */
 const parseDuration = (value) => {
   if (!value) return undefined;
-  const parts = String(value).trim().split(":").map((p) => Number.parseFloat(p));
+  const parts = String(value)
+    .trim()
+    .split(':')
+    .map((p) => Number.parseFloat(p));
   if (parts.some((p) => !Number.isFinite(p))) return undefined;
   return parts.reduce((total, part) => total * 60 + part, 0);
 };
@@ -61,7 +68,12 @@ const looksLikePodcastFeed = (url) => {
   }
   const host = hostOf(url);
   if (/^feeds?\./i.test(parsed.hostname)) return true;
-  if (/(^|\.)(anchor\.fm|libsyn\.com|feedburner\.com|feedpress\.me|podcastics\.com|megaphone\.fm|buzzsprout\.com|podbean\.com|simplecast\.com|transistor\.fm)$/i.test(host)) return true;
+  if (
+    /(^|\.)(anchor\.fm|libsyn\.com|feedburner\.com|feedpress\.me|podcastics\.com|megaphone\.fm|buzzsprout\.com|podbean\.com|simplecast\.com|transistor\.fm)$/i.test(
+      host,
+    )
+  )
+    return true;
   if (/\.(xml|rss)(\?|$)/i.test(parsed.pathname)) return true;
   if (/\/(rss|feed)(\/|\.xml)?$/i.test(parsed.pathname)) return true;
   return false;
@@ -74,8 +86,10 @@ class PodcastFeedSiteResolver extends SiteResolver {
   constructor(options = {}) {
     // High priority: a feed is clearly recognizable and should come before the
     // generic resolver.
-    super({ name: "podcast-rss", priority: 90 });
-    this.maxEpisodes = Number.isFinite(options.maxEpisodes) ? options.maxEpisodes : MAX_PODCAST_EPISODES;
+    super({ name: 'podcast-rss', priority: 90 });
+    this.maxEpisodes = Number.isFinite(options.maxEpisodes)
+      ? options.maxEpisodes
+      : MAX_PODCAST_EPISODES;
   }
 
   canHandle(url) {
@@ -88,30 +102,31 @@ class PodcastFeedSiteResolver extends SiteResolver {
    * @returns {Promise<Array>} one reference per episode
    */
   async resolve(url, context = {}) {
-    const fetchImpl = typeof context.fetch === "function"
-      ? context.fetch
-      : (target, init) => globalThis.fetch(target, init);
+    const fetchImpl =
+      typeof context.fetch === 'function'
+        ? context.fetch
+        : (target, init) => globalThis.fetch(target, init);
 
     let res;
     try {
-      res = await fetchImpl(url, { headers: { "user-agent": context.userAgent || "Mozilla/5.0" } });
+      res = await fetchImpl(url, { headers: { 'user-agent': context.userAgent || 'Mozilla/5.0' } });
     } catch (err) {
       throw new ResolveError(
         ResolveErrorCode.NETWORK_ERROR,
-        "Podcast-Feed nicht erreichbar. Internetverbindung/URL prüfen.",
-        { resolver: this.name, url, cause: err }
+        'Podcast-Feed nicht erreichbar. Internetverbindung/URL prüfen.',
+        { resolver: this.name, url, cause: err },
       );
     }
     if (!res || !res.ok) {
       const status = res ? res.status : 0;
-      const code = status === 401 || status === 403
-        ? ResolveErrorCode.AUTH_REQUIRED
-        : ResolveErrorCode.PROVIDER_ERROR;
-      throw new ResolveError(
-        code,
-        `Podcast-Feed konnte nicht geladen werden (${status}).`,
-        { resolver: this.name, url }
-      );
+      const code =
+        status === 401 || status === 403
+          ? ResolveErrorCode.AUTH_REQUIRED
+          : ResolveErrorCode.PROVIDER_ERROR;
+      throw new ResolveError(code, `Podcast-Feed konnte nicht geladen werden (${status}).`, {
+        resolver: this.name,
+        url,
+      });
     }
 
     const xml = await res.text();
@@ -119,16 +134,16 @@ class PodcastFeedSiteResolver extends SiteResolver {
     if (itemBlocks.length === 0) {
       throw new ResolveError(
         ResolveErrorCode.EXTRACTION_FAILED,
-        "Kein gültiger Podcast-RSS-Feed (keine Episoden gefunden).",
-        { resolver: this.name, url }
+        'Kein gültiger Podcast-RSS-Feed (keine Episoden gefunden).',
+        { resolver: this.name, url },
       );
     }
 
-    const channelImage = extractImage(xml.split(/<item\b/i)[0] || "");
+    const channelImage = extractImage(xml.split(/<item\b/i)[0] || '');
     const episodes = [];
     for (const block of itemBlocks) {
       if (episodes.length >= this.maxEpisodes) break;
-      const title = extractTag(block, "title");
+      const title = extractTag(block, 'title');
       const enclosureMatch = block.match(/<enclosure[^>]*\surl=["']([^"']+)["'][^>]*>/i);
       const audioUrl = enclosureMatch ? decodeXmlEntities(enclosureMatch[1]) : null;
       if (!title || !audioUrl) continue;
@@ -137,17 +152,17 @@ class PodcastFeedSiteResolver extends SiteResolver {
         providerUrl: audioUrl,
         title,
         thumbnail: extractImage(block) || channelImage || undefined,
-        duration: parseDuration(extractTag(block, "itunes:duration")),
-        provider: "podcast-rss",
-        meta: { pubDate: extractTag(block, "pubDate") }
+        duration: parseDuration(extractTag(block, 'itunes:duration')),
+        provider: 'podcast-rss',
+        meta: { pubDate: extractTag(block, 'pubDate') },
       });
     }
 
     if (episodes.length === 0) {
       throw new ResolveError(
         ResolveErrorCode.EXTRACTION_FAILED,
-        "Keine Episoden mit direktem Audio-Link gefunden.",
-        { resolver: this.name, url }
+        'Keine Episoden mit direktem Audio-Link gefunden.',
+        { resolver: this.name, url },
       );
     }
     return episodes;
@@ -160,5 +175,5 @@ module.exports = {
   decodeXmlEntities,
   extractTag,
   parseDuration,
-  MAX_PODCAST_EPISODES
+  MAX_PODCAST_EPISODES,
 };

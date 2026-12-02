@@ -8,17 +8,17 @@
  */
 
 const ResolveErrorCode = {
-  UNSUPPORTED_URL: "UNSUPPORTED_URL",
-  AUTH_REQUIRED: "AUTH_REQUIRED",
-  SESSION_EXPIRED: "SESSION_EXPIRED",
-  CAPTCHA_REQUIRED: "CAPTCHA_REQUIRED",
-  GEO_RESTRICTED: "GEO_RESTRICTED",
-  PROVIDER_ERROR: "PROVIDER_ERROR",
-  EXTRACTION_FAILED: "EXTRACTION_FAILED",
-  NETWORK_ERROR: "NETWORK_ERROR",
+  UNSUPPORTED_URL: 'UNSUPPORTED_URL',
+  AUTH_REQUIRED: 'AUTH_REQUIRED',
+  SESSION_EXPIRED: 'SESSION_EXPIRED',
+  CAPTCHA_REQUIRED: 'CAPTCHA_REQUIRED',
+  GEO_RESTRICTED: 'GEO_RESTRICTED',
+  PROVIDER_ERROR: 'PROVIDER_ERROR',
+  EXTRACTION_FAILED: 'EXTRACTION_FAILED',
+  NETWORK_ERROR: 'NETWORK_ERROR',
   // Additions for the existing flows of this project:
-  DEPENDENCY_MISSING: "DEPENDENCY_MISSING", // yt-dlp/ffmpeg/Playwright missing (ENOENT)
-  CANCELLED: "CANCELLED"                    // User cancelled
+  DEPENDENCY_MISSING: 'DEPENDENCY_MISSING', // yt-dlp/ffmpeg/Playwright missing (ENOENT)
+  CANCELLED: 'CANCELLED', // User cancelled
 };
 
 /**
@@ -36,7 +36,7 @@ const ERROR_PRIORITY = [
   ResolveErrorCode.NETWORK_ERROR,
   ResolveErrorCode.PROVIDER_ERROR,
   ResolveErrorCode.EXTRACTION_FAILED,
-  ResolveErrorCode.UNSUPPORTED_URL
+  ResolveErrorCode.UNSUPPORTED_URL,
 ];
 
 /**
@@ -44,9 +44,7 @@ const ERROR_PRIORITY = [
  * cancelled is cancelled, and without login/captcha a different
  * extraction method does not change the missing permission.
  */
-const TERMINAL_CODES = new Set([
-  ResolveErrorCode.CANCELLED
-]);
+const TERMINAL_CODES = new Set([ResolveErrorCode.CANCELLED]);
 
 class ResolveError extends Error {
   /**
@@ -56,15 +54,14 @@ class ResolveError extends Error {
    */
   constructor(code, message, options = {}) {
     super(message || code);
-    this.name = "ResolveError";
+    this.name = 'ResolveError';
     this.code = ResolveErrorCode[code] ? code : ResolveErrorCode.EXTRACTION_FAILED;
     if (options.resolver) this.resolver = options.resolver;
     if (options.url) this.url = options.url;
     if (options.cause !== undefined) this.cause = options.cause;
     if (options.details) this.details = options.details;
-    this.retryable = options.retryable !== undefined
-      ? !!options.retryable
-      : !TERMINAL_CODES.has(this.code);
+    this.retryable =
+      options.retryable !== undefined ? !!options.retryable : !TERMINAL_CODES.has(this.code);
   }
 
   /** Compact, log-safe representation (contains only code, resolver, message). */
@@ -72,7 +69,7 @@ class ResolveError extends Error {
     return {
       code: this.code,
       resolver: this.resolver || null,
-      message: this.message
+      message: this.message,
     };
   }
 }
@@ -84,7 +81,11 @@ class ResolveError extends Error {
  * Deliberately carried over unchanged so the existing tips stay the same.
  * @param {string} msg
  */
-const looksLikeBlock = (msg) => !!msg && /HTTP Error (4|5)\d\d|\b4(0[39]|10|29|51)\b|forbidden|blocked|cloudflare|captcha|Unable to download webpage|TLS|SSL|Got error/i.test(msg);
+const looksLikeBlock = (msg) =>
+  !!msg &&
+  /HTTP Error (4|5)\d\d|\b4(0[39]|10|29|51)\b|forbidden|blocked|cloudflare|captcha|Unable to download webpage|TLS|SSL|Got error/i.test(
+    msg,
+  );
 
 /** yt-dlp reports "Unsupported URL" when no extractor matches. */
 const isUnsupportedUrl = (msg) => !!msg && /unsupported url/i.test(msg);
@@ -97,7 +98,7 @@ const isUnsupportedUrl = (msg) => !!msg && /unsupported url/i.test(msg);
  * @returns {string} ResolveErrorCode
  */
 const classifyMessage = (msg) => {
-  const text = String(msg || "");
+  const text = String(msg || '');
   if (!text.trim()) return ResolveErrorCode.EXTRACTION_FAILED;
 
   if (/\babort(ed)?\b|abgebrochen|cancell?ed/i.test(text)) return ResolveErrorCode.CANCELLED;
@@ -107,22 +108,41 @@ const classifyMessage = (msg) => {
   if (/captcha|not a bot|recaptcha|hcaptcha|challenge required/i.test(text)) {
     return ResolveErrorCode.CAPTCHA_REQUIRED;
   }
-  if (/session (has )?expired|cookies are no longer valid|token (has )?expired|invalid session|HTTP Error 401|\b401\b/i.test(text)) {
+  if (
+    /session (has )?expired|cookies are no longer valid|token (has )?expired|invalid session|HTTP Error 401|\b401\b/i.test(
+      text,
+    )
+  ) {
     return ResolveErrorCode.SESSION_EXPIRED;
   }
-  if (/sign in|log ?in required|login required|requires authentication|members?-only|private (video|album|content)|is private|account|--cookies|age.?restricted|confirm your age|premium/i.test(text)) {
+  if (
+    /sign in|log ?in required|login required|requires authentication|members?-only|private (video|album|content)|is private|account|--cookies|age.?restricted|confirm your age|premium/i.test(
+      text,
+    )
+  ) {
     return ResolveErrorCode.AUTH_REQUIRED;
   }
-  if (/available in your country|geo.?restrict|geo.?block|HTTP Error 451|\b451\b|blocked in your/i.test(text)) {
+  if (
+    /available in your country|geo.?restrict|geo.?block|HTTP Error 451|\b451\b|blocked in your/i.test(
+      text,
+    )
+  ) {
     return ResolveErrorCode.GEO_RESTRICTED;
   }
-  if (isUnsupportedUrl(text) || /no video (formats )?found|there.?s no video|no media found/i.test(text)) {
+  if (
+    isUnsupportedUrl(text) ||
+    /no video (formats )?found|there.?s no video|no media found/i.test(text)
+  ) {
     return ResolveErrorCode.UNSUPPORTED_URL;
   }
   if (/ENOENT|wurde nicht gefunden|not installed|command not found|is not recognized/i.test(text)) {
     return ResolveErrorCode.DEPENDENCY_MISSING;
   }
-  if (/ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|getaddrinfo|network|timed? ?out|fetch failed|nicht erreichbar/i.test(text)) {
+  if (
+    /ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|getaddrinfo|network|timed? ?out|fetch failed|nicht erreichbar/i.test(
+      text,
+    )
+  ) {
     return ResolveErrorCode.NETWORK_ERROR;
   }
   if (looksLikeBlock(text)) return ResolveErrorCode.PROVIDER_ERROR;
@@ -143,15 +163,16 @@ const toResolveError = (err, options = {}) => {
     if (options.url && !err.url) err.url = options.url;
     return err;
   }
-  const message = err && err.message ? err.message : String(err || "Unbekannter Fehler");
+  const message = err && err.message ? err.message : String(err || 'Unbekannter Fehler');
   // Node error codes (ENOENT, ECONNRESET ...) feed into the classification.
-  const nodeCode = err && typeof err.code === "string" ? err.code : "";
-  const code = options.code
-    || (ResolveErrorCode[nodeCode] ? nodeCode : classifyMessage(`${nodeCode} ${message}`));
+  const nodeCode = err && typeof err.code === 'string' ? err.code : '';
+  const code =
+    options.code ||
+    (ResolveErrorCode[nodeCode] ? nodeCode : classifyMessage(`${nodeCode} ${message}`));
   return new ResolveError(code, message, {
     resolver: options.resolver,
     url: options.url,
-    cause: err
+    cause: err,
   });
 };
 
@@ -194,5 +215,5 @@ module.exports = {
   toResolveError,
   pickMostRelevantError,
   authRequired,
-  unsupported
+  unsupported,
 };

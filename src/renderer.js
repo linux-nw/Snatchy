@@ -21,7 +21,9 @@
       }
       localStorage.removeItem(oldKey);
     });
-  } catch { /* localStorage not available: nothing to migrate */ }
+  } catch {
+    /* localStorage not available: nothing to migrate */
+  }
 })();
 
 // Backend API Bridge
@@ -29,20 +31,20 @@ const getSnatchyAPI = () => {
   if (!window.snatchy) {
     const noopListen = () => () => {};
     window.snatchy = {
-      getState: async () => ({ defaultDownloadFolder: "Downloads", platform: "browser" }),
+      getState: async () => ({ defaultDownloadFolder: 'Downloads', platform: 'browser' }),
       setTheme: async () => ({ ok: true }),
       selectFolder: async () => null,
-      startDownload: async () => ({ ok: false, error: "Download ist nur in Electron verfügbar." }),
+      startDownload: async () => ({ ok: false, error: 'Download ist nur in Electron verfügbar.' }),
       cancelDownload: async () => ({ ok: true }),
       openFolder: async () => ({ ok: true }),
       openFile: async () => ({ ok: true }),
       deleteFile: async () => ({ ok: true }),
-      resolvePodcast: async () => ({ ok: false, error: "Nur in Electron verfügbar." }),
+      resolvePodcast: async () => ({ ok: false, error: 'Nur in Electron verfügbar.' }),
       onStarted: noopListen,
       onProgress: noopListen,
       onLog: noopListen,
       onCompleted: noopListen,
-      onFailed: noopListen
+      onFailed: noopListen,
     };
   }
   return window.snatchy;
@@ -89,7 +91,8 @@ function formatPubDate(raw) {
 // File format tag (MP4/MP3/TXT) with color per format - the same colors as
 // the format icons (video=teal, audio=indigo, transcript=purple).
 function formatTagInfo(format) {
-  if (format === 'transcript') return { label: 'TXT', color: 'var(--vela-tertiary, oklch(0.78 0.15 300))' };
+  if (format === 'transcript')
+    return { label: 'TXT', color: 'var(--vela-tertiary, oklch(0.78 0.15 300))' };
   if (format === 'audio') return { label: 'MP3', color: 'var(--vela-audio)' };
   return { label: 'MP4', color: 'var(--vela-video)' };
 }
@@ -103,7 +106,9 @@ function formatTagInfo(format) {
 // For 100% certainty yt-dlp would have to be probed - deliberately immediate & offline here.
 function looksLikePlaylist(url) {
   if (!url) return false;
-  return /(\bplaylist\b)|([?&](list|playlist)=)|([?&]index=\d)|(\/sets\/)|(\/albums?\/)|(\/showcase\/)|(\/series\/)/i.test(url);
+  return /(\bplaylist\b)|([?&](list|playlist)=)|([?&]index=\d)|(\/sets\/)|(\/albums?\/)|(\/showcase\/)|(\/series\/)/i.test(
+    url,
+  );
 }
 
 // Heuristic: does the URL look like a podcast RSS feed? Covers the
@@ -113,7 +118,11 @@ function looksLikePlaylist(url) {
 function looksLikePodcastFeed(url) {
   if (!url) return false;
   let u;
-  try { u = new URL(url); } catch { return false; }
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
   if (!/^https?:$/i.test(u.protocol)) return false;
   const host = u.hostname.replace(/^www\./, '');
   if (/^feeds?\./i.test(host)) return true;
@@ -138,73 +147,288 @@ const PLATFORMS = [
   { id: 'vimeo', label: 'Vimeo', re: /(^|\.)vimeo\.com$/i },
   { id: 'dailymotion', label: 'Dailymotion', re: /(^|\.)dailymotion\.com$/i },
   { id: 'bilibili', label: 'Bilibili', re: /(^|\.)bilibili\.com$/i },
-  { id: 'soundcloud', label: 'SoundCloud', re: /(^|\.)soundcloud\.com$/i, note: 'Download hier oft vom Künstler erlaubt' },
-  { id: 'bandcamp', label: 'Bandcamp', re: /\.bandcamp\.com$/i, note: 'Download hier oft vom Künstler erlaubt' }
+  {
+    id: 'soundcloud',
+    label: 'SoundCloud',
+    re: /(^|\.)soundcloud\.com$/i,
+    note: 'Download hier oft vom Künstler erlaubt',
+  },
+  {
+    id: 'bandcamp',
+    label: 'Bandcamp',
+    re: /\.bandcamp\.com$/i,
+    note: 'Download hier oft vom Künstler erlaubt',
+  },
 ];
 
 function detectPlatform(url) {
   if (!url) return null;
   let host;
-  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return null; }
+  try {
+    host = new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
   return PLATFORMS.find((p) => p.re.test(host)) || null;
 }
 
-
 // SVG Icons
 function IconDownload() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>;
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" x2="12" y1="15" y2="3" />
+    </svg>
+  );
 }
 
 function IconTrash() {
-  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>;
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </svg>
+  );
 }
 
 function IconRetry() {
-  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>;
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 2v6h-6" />
+      <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+      <path d="M3 22v-6h6" />
+      <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+    </svg>
+  );
 }
 
 function IconPlay() {
-  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>;
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polygon points="6 3 20 12 6 21 6 3" />
+    </svg>
+  );
 }
 
 function IconFolder() {
-  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>;
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+    </svg>
+  );
 }
 
 function IconVideo() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 8-6 4 6 4V8z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg>;
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m22 8-6 4 6 4V8z" />
+      <rect width="14" height="12" x="2" y="6" rx="2" />
+    </svg>
+  );
 }
 
 function IconAudio() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>;
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
+  );
 }
 
 function IconText() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="8" y1="9" x2="10" y2="9"/></svg>;
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <line x1="8" y1="13" x2="16" y2="13" />
+      <line x1="8" y1="17" x2="16" y2="17" />
+      <line x1="8" y1="9" x2="10" y2="9" />
+    </svg>
+  );
 }
 
 function IconPodcast() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11a8 8 0 0 1 16 0"/><path d="M6.5 11a5.5 5.5 0 0 1 11 0"/><circle cx="12" cy="11" r="2"/><path d="M12 13v3"/><path d="M9 20h6"/></svg>;
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 11a8 8 0 0 1 16 0" />
+      <path d="M6.5 11a5.5 5.5 0 0 1 11 0" />
+      <circle cx="12" cy="11" r="2" />
+      <path d="M12 13v3" />
+      <path d="M9 20h6" />
+    </svg>
+  );
 }
 
 function IconClose() {
-  return <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><line x1="0" y1="0" x2="10" y2="10"/><line x1="10" y1="0" x2="0" y2="10"/></svg>;
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 10 10"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <line x1="0" y1="0" x2="10" y2="10" />
+      <line x1="10" y1="0" x2="0" y2="10" />
+    </svg>
+  );
 }
 
 function IconMinimize() {
-  return <svg width="10" height="1" viewBox="0 0 10 1" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"><line x1="0" y1=".5" x2="10" y2=".5"/></svg>;
+  return (
+    <svg
+      width="10"
+      height="1"
+      viewBox="0 0 10 1"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+    >
+      <line x1="0" y1=".5" x2="10" y2=".5" />
+    </svg>
+  );
 }
 
 function IconMaximize() {
-  return <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"><rect x=".5" y=".5" width="9" height="9" fill="none"/></svg>;
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 10 10"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x=".5" y=".5" width="9" height="9" fill="none" />
+    </svg>
+  );
 }
 
 function IconWarn() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>;
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+      <line x1="12" x2="12" y1="9" y2="13" />
+      <line x1="12" x2="12.01" y1="17" y2="17" />
+    </svg>
+  );
 }
 
 function IconGear() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>;
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  );
 }
 
 // Vela app main component
@@ -217,7 +441,11 @@ function VelaApp() {
   const [playlistMode, setPlaylistMode] = useState('single');
   const [downloads, setDownloads] = useState([]);
   const [history, setHistory] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('snatchy-history') || '[]'); } catch { return []; }
+    try {
+      return JSON.parse(localStorage.getItem('snatchy-history') || '[]');
+    } catch {
+      return [];
+    }
   });
   const [expandedHistoryId, setExpandedHistoryId] = useState(null);
   const [copiedHistoryId, setCopiedHistoryId] = useState(null);
@@ -249,16 +477,26 @@ function VelaApp() {
   const activeIdRef = useRef(null);
   // Keep the current folder available for event handlers
   const folderRef = useRef(folder);
-  useEffect(() => { folderRef.current = folder; }, [folder]);
+  useEffect(() => {
+    folderRef.current = folder;
+  }, [folder]);
   // Mirror notification setting + download list for event handlers
   const notificationsRef = useRef(notifications);
-  useEffect(() => { notificationsRef.current = notifications; }, [notifications]);
+  useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
   const openAfterRef = useRef(openAfter);
-  useEffect(() => { openAfterRef.current = openAfter; }, [openAfter]);
+  useEffect(() => {
+    openAfterRef.current = openAfter;
+  }, [openAfter]);
   const openFileAfterRef = useRef(openFileAfter);
-  useEffect(() => { openFileAfterRef.current = openFileAfter; }, [openFileAfter]);
+  useEffect(() => {
+    openFileAfterRef.current = openFileAfter;
+  }, [openFileAfter]);
   const downloadsRef = useRef(downloads);
-  useEffect(() => { downloadsRef.current = downloads; }, [downloads]);
+  useEffect(() => {
+    downloadsRef.current = downloads;
+  }, [downloads]);
 
   // Initialization
   useEffect(() => {
@@ -298,7 +536,7 @@ function VelaApp() {
         }
         setDeps({
           ytDlpAvailable: state.ytDlpAvailable !== false,
-          ffmpegAvailable: state.ffmpegAvailable !== false
+          ffmpegAvailable: state.ffmpegAvailable !== false,
         });
       } catch (e) {
         console.error('Initialisierung fehlgeschlagen:', e);
@@ -315,18 +553,42 @@ function VelaApp() {
   }, [theme, snatchy]);
 
   // Persist behavior settings
-  useEffect(() => { if (folder) localStorage.setItem('snatchy-output-folder', folder); }, [folder]);
-  useEffect(() => { localStorage.setItem('snatchy-auto-start', String(autoStart)); }, [autoStart]);
-  useEffect(() => { localStorage.setItem('snatchy-notifications', String(notifications)); }, [notifications]);
-  useEffect(() => { localStorage.setItem('snatchy-open-after', String(openAfter)); }, [openAfter]);
-  useEffect(() => { localStorage.setItem('snatchy-open-file-after', String(openFileAfter)); }, [openFileAfter]);
-  useEffect(() => { localStorage.setItem('snatchy-encoding', encoding); }, [encoding]);
-  useEffect(() => { localStorage.setItem('snatchy-cookies-browser', cookiesBrowser); }, [cookiesBrowser]);
-  useEffect(() => { localStorage.setItem('snatchy-playwright-fallback', String(playwrightFallback)); }, [playwrightFallback]);
-  useEffect(() => { localStorage.setItem('snatchy-cover-art', coverArt); }, [coverArt]);
-  useEffect(() => { localStorage.setItem('snatchy-whisper-model', whisperModel); }, [whisperModel]);
-  useEffect(() => { localStorage.setItem('snatchy-transcript-lang', transcriptLang); }, [transcriptLang]);
-  useEffect(() => { localStorage.setItem('snatchy-history', JSON.stringify(history)); }, [history]);
+  useEffect(() => {
+    if (folder) localStorage.setItem('snatchy-output-folder', folder);
+  }, [folder]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-auto-start', String(autoStart));
+  }, [autoStart]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-notifications', String(notifications));
+  }, [notifications]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-open-after', String(openAfter));
+  }, [openAfter]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-open-file-after', String(openFileAfter));
+  }, [openFileAfter]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-encoding', encoding);
+  }, [encoding]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-cookies-browser', cookiesBrowser);
+  }, [cookiesBrowser]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-playwright-fallback', String(playwrightFallback));
+  }, [playwrightFallback]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-cover-art', coverArt);
+  }, [coverArt]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-whisper-model', whisperModel);
+  }, [whisperModel]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-transcript-lang', transcriptLang);
+  }, [transcriptLang]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-history', JSON.stringify(history));
+  }, [history]);
 
   // Adapt the format automatically to the pasted URL so that no nonsensical
   // combination (e.g. podcast format with a YouTube link) remains.
@@ -348,19 +610,38 @@ function VelaApp() {
   const settingsMountedRef = useRef(false);
   const settingsSavedTimeoutRef = useRef(null);
   useEffect(() => {
-    if (!settingsMountedRef.current) { settingsMountedRef.current = true; return; }
+    if (!settingsMountedRef.current) {
+      settingsMountedRef.current = true;
+      return;
+    }
     setSettingsSaved(true);
     clearTimeout(settingsSavedTimeoutRef.current);
     settingsSavedTimeoutRef.current = setTimeout(() => setSettingsSaved(false), 1800);
     return () => clearTimeout(settingsSavedTimeoutRef.current);
-  }, [folder, autoStart, notifications, openAfter, openFileAfter, encoding, cookiesBrowser, playwrightFallback, coverArt, whisperModel, transcriptLang]);
+  }, [
+    folder,
+    autoStart,
+    notifications,
+    openAfter,
+    openFileAfter,
+    encoding,
+    cookiesBrowser,
+    playwrightFallback,
+    coverArt,
+    whisperModel,
+    transcriptLang,
+  ]);
 
   // Backend events: progress, logs, completion, error
   useEffect(() => {
     const updateActive = (patch) => {
-      setDownloads(prev => prev.map(d =>
-        d.id === activeIdRef.current ? { ...d, ...(typeof patch === 'function' ? patch(d) : patch) } : d
-      ));
+      setDownloads((prev) =>
+        prev.map((d) =>
+          d.id === activeIdRef.current
+            ? { ...d, ...(typeof patch === 'function' ? patch(d) : patch) }
+            : d,
+        ),
+      );
     };
 
     const unsubscribeProgress = snatchy.onProgress((progress) => {
@@ -369,7 +650,7 @@ function VelaApp() {
         progress: progress.percent,
         speed: progress.speed || undefined,
         eta: progress.eta || undefined,
-        filesize: progress.total || undefined
+        filesize: progress.total || undefined,
       });
     });
 
@@ -379,7 +660,7 @@ function VelaApp() {
       if (/^\[Whisper\]/.test(line)) updateActive({ transcribing: true });
       // For podcast episodes the clean episode title stays, instead of being
       // overwritten by the (often more technical) file name from the enclosure link.
-      const activeItem = downloadsRef.current.find(d => d.id === activeIdRef.current);
+      const activeItem = downloadsRef.current.find((d) => d.id === activeIdRef.current);
       if (activeItem && activeItem.displayNameLocked) return;
       const name = parseFilenameFromLog(line);
       if (name) updateActive({ filename: name });
@@ -388,15 +669,20 @@ function VelaApp() {
     const unsubscribeCompleted = snatchy.onCompleted((payload) => {
       const id = activeIdRef.current;
       activeIdRef.current = null;
-      const item = downloadsRef.current.find(d => d.id === id);
+      const item = downloadsRef.current.find((d) => d.id === id);
       // Finished file: video/MP3 path or - for transcripts - the .txt file.
       const targetPath = payload && (payload.filePath || payload.transcriptPath);
       if (notificationsRef.current && item && typeof Notification !== 'undefined') {
         try {
-          const n = new Notification('Snatchy: Download abgeschlossen', { body: item.filename || item.url, icon: new URL('../assets/icons/icon-512.png', window.location.href).href });
+          const n = new Notification('Snatchy: Download abgeschlossen', {
+            body: item.filename || item.url,
+            icon: new URL('../assets/icons/icon-512.png', window.location.href).href,
+          });
           // Click on the notification opens the finished file directly.
           n.onclick = () => snatchy.openFile(targetPath || folderRef.current);
-        } catch (e) { /* Notification not available */ }
+        } catch {
+          /* Notification not available */
+        }
       }
       if (openAfterRef.current) {
         snatchy.openFolder(folderRef.current);
@@ -406,7 +692,7 @@ function VelaApp() {
       }
       // Completed downloads move into the history immediately instead of staying
       // in the queue as "done".
-      setDownloads(prev => prev.filter(d => d.id !== id));
+      setDownloads((prev) => prev.filter((d) => d.id !== id));
       if (item) {
         const entry = {
           id: item.id,
@@ -418,9 +704,9 @@ function VelaApp() {
           filePath: payload && payload.filePath,
           transcriptText: payload && payload.transcriptText,
           transcriptPath: payload && payload.transcriptPath,
-          thumbnailUrl: payload && payload.thumbnailUrl
+          thumbnailUrl: payload && payload.thumbnailUrl,
         };
-        setHistory(prev => [entry, ...prev].slice(0, 20));
+        setHistory((prev) => [entry, ...prev].slice(0, 20));
       }
     });
 
@@ -428,7 +714,13 @@ function VelaApp() {
       console.error('Download fehlgeschlagen:', message);
       const id = activeIdRef.current;
       activeIdRef.current = null;
-      setDownloads(prev => prev.map(d => d.id === id ? { ...d, status: 'error', speed: undefined, eta: undefined, error: message } : d));
+      setDownloads((prev) =>
+        prev.map((d) =>
+          d.id === id
+            ? { ...d, status: 'error', speed: undefined, eta: undefined, error: message }
+            : d,
+        ),
+      );
     });
 
     return () => {
@@ -440,84 +732,124 @@ function VelaApp() {
   }, [snatchy]);
 
   // Start an entry in the backend
-  const startItem = useCallback((item) => {
-    activeIdRef.current = item.id;
-    setDownloads(prev => prev.map(d => d.id === item.id ? { ...d, status: 'downloading', progress: 0 } : d));
+  const startItem = useCallback(
+    (item) => {
+      activeIdRef.current = item.id;
+      setDownloads((prev) =>
+        prev.map((d) => (d.id === item.id ? { ...d, status: 'downloading', progress: 0 } : d)),
+      );
 
-    const options = {
-      url: item.url,
-      format: item.format === 'audio' ? 'mp3' : item.format === 'transcript' ? 'transcript' : 'mp4',
-      quality: item.format === 'video' ? String(item.quality).replace(/p$/i, '') : undefined,
-      audioQuality: item.format === 'audio' && item.quality ? String(item.quality).toUpperCase() : undefined,
-      lang: item.format === 'transcript' ? (item.lang || 'auto') : undefined,
-      whisperModel: item.whisperModel || 'base',
-      playlistMode: item.playlistMode === 'single' ? 'single-video'
-        : item.playlistMode === 'combined' ? 'playlist-combined'
-        : 'playlist-items',
-      outputFolder: folderRef.current,
-      encoding: item.encoding || 'utf-8',
-      cookiesBrowser: item.cookiesBrowser || 'none',
-      playwrightFallback: !!item.playwrightFallback,
-      // Applies to all formats: video (MP4), audio/podcast episodes (MP3, real
-      // embedding) and transcript (TXT, preview in the history only).
-      embedCoverArt: item.coverArt === 'thumbnail'
-    };
+      const options = {
+        url: item.url,
+        format:
+          item.format === 'audio' ? 'mp3' : item.format === 'transcript' ? 'transcript' : 'mp4',
+        quality: item.format === 'video' ? String(item.quality).replace(/p$/i, '') : undefined,
+        audioQuality:
+          item.format === 'audio' && item.quality ? String(item.quality).toUpperCase() : undefined,
+        lang: item.format === 'transcript' ? item.lang || 'auto' : undefined,
+        whisperModel: item.whisperModel || 'base',
+        playlistMode:
+          item.playlistMode === 'single'
+            ? 'single-video'
+            : item.playlistMode === 'combined'
+              ? 'playlist-combined'
+              : 'playlist-items',
+        outputFolder: folderRef.current,
+        encoding: item.encoding || 'utf-8',
+        cookiesBrowser: item.cookiesBrowser || 'none',
+        playwrightFallback: !!item.playwrightFallback,
+        // Applies to all formats: video (MP4), audio/podcast episodes (MP3, real
+        // embedding) and transcript (TXT, preview in the history only).
+        embedCoverArt: item.coverArt === 'thumbnail',
+      };
 
-    snatchy.startDownload(options).then(result => {
-      if (!result.ok) {
-        setDownloads(prev => prev.map(d => d.id === item.id ? { ...d, status: 'error', error: result.error } : d));
-        if (activeIdRef.current === item.id) activeIdRef.current = null;
-      }
-    }).catch(err => {
-      console.error('Backend Exception:', err);
-      setDownloads(prev => prev.map(d => d.id === item.id ? { ...d, status: 'error', error: String(err) } : d));
-      if (activeIdRef.current === item.id) activeIdRef.current = null;
-    });
-  }, [snatchy]);
+      snatchy
+        .startDownload(options)
+        .then((result) => {
+          if (!result.ok) {
+            setDownloads((prev) =>
+              prev.map((d) =>
+                d.id === item.id ? { ...d, status: 'error', error: result.error } : d,
+              ),
+            );
+            if (activeIdRef.current === item.id) activeIdRef.current = null;
+          }
+        })
+        .catch((err) => {
+          console.error('Backend Exception:', err);
+          setDownloads((prev) =>
+            prev.map((d) => (d.id === item.id ? { ...d, status: 'error', error: String(err) } : d)),
+          );
+          if (activeIdRef.current === item.id) activeIdRef.current = null;
+        });
+    },
+    [snatchy],
+  );
 
   // Process the queue sequentially: one download at a time
   useEffect(() => {
     if (activeIdRef.current !== null) return;
-    if (downloads.some(d => d.status === 'downloading')) return;
-    const next = downloads.filter(d => d.status === 'queued').sort((a, b) => a.id - b.id)[0];
+    if (downloads.some((d) => d.status === 'downloading')) return;
+    const next = downloads.filter((d) => d.status === 'queued').sort((a, b) => a.id - b.id)[0];
     if (next) startItem(next);
   }, [downloads, startItem]);
 
   // Resolve the podcast RSS feed and open the episode selection dialog. The actual
   // download only starts when the user confirms in the dialog - until then
   // nothing is added to the queue.
-  const openPodcastPicker = useCallback((feedUrl) => {
-    setPodcastPicker({ feedUrl, loading: true, error: null, episodes: [] });
-    snatchy.resolvePodcast(feedUrl).then(result => {
-      setPodcastPicker(prev => {
-        if (!prev || prev.feedUrl !== feedUrl) return prev; // closed/replaced in the meantime
-        if (!result.ok) return { ...prev, loading: false, error: result.error };
-        return {
-          ...prev,
-          loading: false,
-          episodes: result.episodes.map((ep, idx) => ({ ...ep, idx, selected: true }))
-        };
-      });
-    }).catch(err => {
-      setPodcastPicker(prev => (prev && prev.feedUrl === feedUrl) ? { ...prev, loading: false, error: String(err) } : prev);
-    });
-  }, [snatchy]);
+  const openPodcastPicker = useCallback(
+    (feedUrl) => {
+      setPodcastPicker({ feedUrl, loading: true, error: null, episodes: [] });
+      snatchy
+        .resolvePodcast(feedUrl)
+        .then((result) => {
+          setPodcastPicker((prev) => {
+            if (!prev || prev.feedUrl !== feedUrl) return prev; // closed/replaced in the meantime
+            if (!result.ok) return { ...prev, loading: false, error: result.error };
+            return {
+              ...prev,
+              loading: false,
+              episodes: result.episodes.map((ep, idx) => ({ ...ep, idx, selected: true })),
+            };
+          });
+        })
+        .catch((err) => {
+          setPodcastPicker((prev) =>
+            prev && prev.feedUrl === feedUrl
+              ? { ...prev, loading: false, error: String(err) }
+              : prev,
+          );
+        });
+    },
+    [snatchy],
+  );
 
   const closePodcastPicker = useCallback(() => setPodcastPicker(null), []);
 
   const toggleEpisode = useCallback((idx) => {
-    setPodcastPicker(prev => prev ? { ...prev, episodes: prev.episodes.map(ep => ep.idx === idx ? { ...ep, selected: !ep.selected } : ep) } : prev);
+    setPodcastPicker((prev) =>
+      prev
+        ? {
+            ...prev,
+            episodes: prev.episodes.map((ep) =>
+              ep.idx === idx ? { ...ep, selected: !ep.selected } : ep,
+            ),
+          }
+        : prev,
+    );
   }, []);
 
   const selectAllEpisodes = useCallback((selected) => {
-    setPodcastPicker(prev => prev ? { ...prev, episodes: prev.episodes.map(ep => ({ ...ep, selected })) } : prev);
+    setPodcastPicker((prev) =>
+      prev ? { ...prev, episodes: prev.episodes.map((ep) => ({ ...ep, selected })) } : prev,
+    );
   }, []);
 
   // Feeds usually list episodes newest first - "First N" = start of the
   // list (newest), "Last N" = end of the list (oldest). n=0 is explicitly
   // allowed (selects nothing) instead of being forced up to at least 1.
   const selectFirstN = useCallback((n) => {
-    setPodcastPicker(prev => {
+    setPodcastPicker((prev) => {
       if (!prev) return prev;
       const count = Math.max(0, Math.min(n, prev.episodes.length));
       return { ...prev, episodes: prev.episodes.map((ep, i) => ({ ...ep, selected: i < count })) };
@@ -525,11 +857,14 @@ function VelaApp() {
   }, []);
 
   const selectLastN = useCallback((n) => {
-    setPodcastPicker(prev => {
+    setPodcastPicker((prev) => {
       if (!prev) return prev;
       const total = prev.episodes.length;
       const count = Math.max(0, Math.min(n, total));
-      return { ...prev, episodes: prev.episodes.map((ep, i) => ({ ...ep, selected: i >= total - count })) };
+      return {
+        ...prev,
+        episodes: prev.episodes.map((ep, i) => ({ ...ep, selected: i >= total - count })),
+      };
     });
   }, []);
 
@@ -537,9 +872,9 @@ function VelaApp() {
   // (audio, URL = direct enclosure link -> runs through the normal MP3
   // pipeline, yt-dlp downloads directly linked audio files directly).
   const confirmPodcastPicker = useCallback(() => {
-    setPodcastPicker(prev => {
+    setPodcastPicker((prev) => {
       if (!prev) return prev;
-      const selected = prev.episodes.filter(ep => ep.selected);
+      const selected = prev.episodes.filter((ep) => ep.selected);
       if (selected.length === 0) return prev;
       const base = Date.now();
       const newDownloads = selected.map((ep, i) => ({
@@ -557,9 +892,9 @@ function VelaApp() {
         progress: 0,
         filesize: undefined,
         speed: undefined,
-        eta: undefined
+        eta: undefined,
       }));
-      setDownloads(dl => [...newDownloads, ...dl]);
+      setDownloads((dl) => [...newDownloads, ...dl]);
       return null;
     });
   }, [quality, encoding, cookiesBrowser, playwrightFallback, coverArt, autoStart]);
@@ -577,7 +912,10 @@ function VelaApp() {
       return;
     }
 
-    const urls = trimmed.split(/\s+/).map(s => s.trim()).filter(Boolean);
+    const urls = trimmed
+      .split(/\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
     const base = Date.now();
     const newDownloads = urls.map((u, i) => ({
       id: base + i,
@@ -596,12 +934,25 @@ function VelaApp() {
       progress: 0,
       filesize: undefined,
       speed: undefined,
-      eta: undefined
+      eta: undefined,
     }));
 
-    setDownloads(prev => [...newDownloads, ...prev]);
+    setDownloads((prev) => [...newDownloads, ...prev]);
     setUrl('');
-  }, [url, format, quality, transcriptLang, whisperModel, playlistMode, encoding, cookiesBrowser, playwrightFallback, coverArt, autoStart, openPodcastPicker]);
+  }, [
+    url,
+    format,
+    quality,
+    transcriptLang,
+    whisperModel,
+    playlistMode,
+    encoding,
+    cookiesBrowser,
+    playwrightFallback,
+    coverArt,
+    autoStart,
+    openPodcastPicker,
+  ]);
 
   // Remove download (cancel the active download first)
   const removeDownload = (id) => {
@@ -609,17 +960,16 @@ function VelaApp() {
       snatchy.cancelDownload();
       activeIdRef.current = null;
     }
-    setDownloads(prev => prev.filter(d => d.id !== id));
+    setDownloads((prev) => prev.filter((d) => d.id !== id));
   };
 
   // Put an entry (again) into the queue
   const queueDownload = (id) => {
-    setDownloads(prev => prev.map(d => d.id === id ? { ...d, status: 'queued', progress: 0, error: undefined } : d));
-  };
-
-  // Open folder
-  const openFolder = () => {
-    snatchy.openFolder(folder);
+    setDownloads((prev) =>
+      prev.map((d) =>
+        d.id === id ? { ...d, status: 'queued', progress: 0, error: undefined } : d,
+      ),
+    );
   };
 
   // Choose folder
@@ -632,18 +982,20 @@ function VelaApp() {
 
   // Remove failed ones from the queue (active/waiting stay)
   const clearErrors = () => {
-    setDownloads(prev => prev.filter(d => d.status !== 'error'));
+    setDownloads((prev) => prev.filter((d) => d.status !== 'error'));
   };
 
   // Remove a single history entry - this also deletes the associated file
   // on disk (transcript .txt or video/audio file), not just the entry.
   const removeHistoryEntry = (id) => {
-    const entry = history.find(h => h.id === id);
+    const entry = history.find((h) => h.id === id);
     const target = entry && (entry.transcriptPath || entry.filePath);
     if (target) {
-      snatchy.deleteFile(target).catch(err => console.error('Datei konnte nicht gelöscht werden:', err));
+      snatchy
+        .deleteFile(target)
+        .catch((err) => console.error('Datei konnte nicht gelöscht werden:', err));
     }
-    setHistory(prev => prev.filter(h => h.id !== id));
+    setHistory((prev) => prev.filter((h) => h.id !== id));
     if (expandedHistoryId === id) setExpandedHistoryId(null);
   };
 
@@ -657,18 +1009,32 @@ function VelaApp() {
   const copyTranscript = (id, text) => {
     navigator.clipboard.writeText(text || '').then(() => {
       setCopiedHistoryId(id);
-      setTimeout(() => setCopiedHistoryId(current => current === id ? null : current), 1800);
+      setTimeout(() => setCopiedHistoryId((current) => (current === id ? null : current)), 1800);
     });
   };
 
   // Number of active downloads
-  const activeCount = downloads.filter(d => d.status === 'downloading' || d.status === 'queued').length;
+  const activeCount = downloads.filter(
+    (d) => d.status === 'downloading' || d.status === 'queued',
+  ).length;
   const completedCount = history.length;
 
   // Format options
-  const qualityOptions = format === 'video'
-    ? [{ value: 'best', label: 'Beste verfügbare' }, { value: '480p', label: '480p SD' }, { value: '720p', label: '720p HD' }, { value: '1080p', label: '1080p FHD' }, { value: '2160p', label: '4K UHD' }]
-    : [{ value: '128k', label: '128 kbps' }, { value: '192k', label: '192 kbps' }, { value: '256k', label: '256 kbps' }, { value: '320k', label: '320 kbps (best)' }];
+  const qualityOptions =
+    format === 'video'
+      ? [
+          { value: 'best', label: 'Beste verfügbare' },
+          { value: '480p', label: '480p SD' },
+          { value: '720p', label: '720p HD' },
+          { value: '1080p', label: '1080p FHD' },
+          { value: '2160p', label: '4K UHD' },
+        ]
+      : [
+          { value: '128k', label: '128 kbps' },
+          { value: '192k', label: '192 kbps' },
+          { value: '256k', label: '256 kbps' },
+          { value: '320k', label: '320 kbps (best)' },
+        ];
 
   // Language options for the transcript (subtitle selection or Whisper language).
   // Default is "Automatic": the language is detected by AI (Whisper detects
@@ -681,7 +1047,7 @@ function VelaApp() {
     { value: 'fr', label: 'Français' },
     { value: 'it', label: 'Italiano' },
     { value: 'pt', label: 'Português' },
-    { value: 'all', label: 'Alle (Untertitel)' }
+    { value: 'all', label: 'Alle (Untertitel)' },
   ];
 
   // Download row component
@@ -689,44 +1055,90 @@ function VelaApp() {
     const pct = Math.min(100, Math.max(0, download.progress));
     const isTranscript = download.format === 'transcript';
     // Whisper provides no percentage value -> indeterminate (running) bar.
-    const indeterminate = download.status === 'queued' || download.status === 'paused' || (isTranscript && download.transcribing);
+    const indeterminate =
+      download.status === 'queued' ||
+      download.status === 'paused' ||
+      (isTranscript && download.transcribing);
     const downloadingLabel = isTranscript
-      ? (download.transcribing ? 'Transkribiere (Whisper)…' : 'Transkript wird erstellt…')
-      : (download.speed ? `${Math.round(pct)}% · ${download.speed}` : `${Math.round(pct)}%`);
-    const label = download.status === 'queued' ? 'In Warteschlange' :
-                    download.status === 'paused' ? 'Angehalten' :
-                    download.status === 'downloading' ? downloadingLabel :
-                    download.status === 'error' ? 'Fehlgeschlagen' : download.status;
+      ? download.transcribing
+        ? 'Transkribiere (Whisper)…'
+        : 'Transkript wird erstellt…'
+      : download.speed
+        ? `${Math.round(pct)}% · ${download.speed}`
+        : `${Math.round(pct)}%`;
+    const label =
+      download.status === 'queued'
+        ? 'In Warteschlange'
+        : download.status === 'paused'
+          ? 'Angehalten'
+          : download.status === 'downloading'
+            ? downloadingLabel
+            : download.status === 'error'
+              ? 'Fehlgeschlagen'
+              : download.status;
 
-    const fillClass = download.status === 'error' ? 'fe' :
-                      indeterminate ? 'fq' :
-                      isTranscript ? 'ft' :
-                      download.format === 'audio' ? 'fa' : 'fv';
+    const fillClass =
+      download.status === 'error'
+        ? 'fe'
+        : indeterminate
+          ? 'fq'
+          : isTranscript
+            ? 'ft'
+            : download.format === 'audio'
+              ? 'fa'
+              : 'fv';
 
-    const icoClass = isTranscript ? 'vdli-transcript' : download.format === 'audio' ? 'vdli-audio' : 'vdli-video';
+    const icoClass = isTranscript
+      ? 'vdli-transcript'
+      : download.format === 'audio'
+        ? 'vdli-audio'
+        : 'vdli-video';
 
     return (
       <div className="vdlr">
         <div className={`vdlr-ico ${icoClass}`}>
-          {isTranscript ? <IconText /> : download.format === 'audio' ? <IconAudio /> : <IconVideo />}
+          {isTranscript ? (
+            <IconText />
+          ) : download.format === 'audio' ? (
+            <IconAudio />
+          ) : (
+            <IconVideo />
+          )}
         </div>
         <div className="vdlr-body">
-          <div className="vdlr-name" title={download.error || download.filename}>{download.filename}</div>
+          <div className="vdlr-name" title={download.error || download.filename}>
+            {download.filename}
+          </div>
           <div className="vdlr-meta">
             {download.filesize && <span className="vdlr-size">{download.filesize}</span>}
             <span className={`vdlr-st st-${download.status}`}>{label}</span>
           </div>
           <div className="vdlr-track">
-            <div className={`vdlr-fill ${fillClass}`} style={indeterminate ? { width: '100%' } : { width: pct + '%' }} />
+            <div
+              className={`vdlr-fill ${fillClass}`}
+              style={indeterminate ? { width: '100%' } : { width: pct + '%' }}
+            />
           </div>
           {download.status === 'error' && download.error && (
-            <div className="vdlr-err" title={download.error}>{download.error}</div>
+            <div className="vdlr-err" title={download.error}>
+              {download.error}
+            </div>
           )}
         </div>
         <div className="vdlr-btns">
-          {download.status === 'error' && <IconButton aria-label="Wiederholen" onClick={() => queueDownload(download.id)}><IconRetry /></IconButton>}
-          {download.status === 'paused' && <IconButton aria-label="Starten" onClick={() => queueDownload(download.id)}><IconPlay /></IconButton>}
-          <IconButton aria-label="Entfernen" onClick={() => removeDownload(download.id)}><IconTrash /></IconButton>
+          {download.status === 'error' && (
+            <IconButton aria-label="Wiederholen" onClick={() => queueDownload(download.id)}>
+              <IconRetry />
+            </IconButton>
+          )}
+          {download.status === 'paused' && (
+            <IconButton aria-label="Starten" onClick={() => queueDownload(download.id)}>
+              <IconPlay />
+            </IconButton>
+          )}
+          <IconButton aria-label="Entfernen" onClick={() => removeDownload(download.id)}>
+            <IconTrash />
+          </IconButton>
         </div>
       </div>
     );
@@ -736,7 +1148,11 @@ function VelaApp() {
   // text field for direct copying (file is additionally kept saved).
   function HistoryItem({ entry }) {
     const isTranscript = entry.format === 'transcript';
-    const icoClass = isTranscript ? 'vdli-transcript' : entry.format === 'audio' ? 'vdli-audio' : 'vdli-video';
+    const icoClass = isTranscript
+      ? 'vdli-transcript'
+      : entry.format === 'audio'
+        ? 'vdli-audio'
+        : 'vdli-video';
     const expanded = expandedHistoryId === entry.id;
     const time = formatHistoryTime(entry.completedAt);
     const tag = formatTagInfo(entry.format);
@@ -747,35 +1163,71 @@ function VelaApp() {
     return (
       <div className="vhist-item">
         <div className="vdlr">
-          <div className={`vdlr-clickzone${canToggle ? ' vdlr-toggleable' : ''}`} onClick={canToggle ? toggle : undefined}>
+          <div
+            className={`vdlr-clickzone${canToggle ? ' vdlr-toggleable' : ''}`}
+            onClick={canToggle ? toggle : undefined}
+          >
             <div className={`vdlr-ico ${icoClass}`}>
-              {entry.thumbnailUrl
-                ? <img className="vdlr-thumb" src={entry.thumbnailUrl} alt="" />
-                : isTranscript ? <IconText /> : entry.format === 'audio' ? <IconAudio /> : <IconVideo />}
+              {entry.thumbnailUrl ? (
+                <img className="vdlr-thumb" src={entry.thumbnailUrl} alt="" />
+              ) : isTranscript ? (
+                <IconText />
+              ) : entry.format === 'audio' ? (
+                <IconAudio />
+              ) : (
+                <IconVideo />
+              )}
             </div>
             <div className="vdlr-body">
-              <div className="vdlr-name" title={entry.filename}>{entry.filename}</div>
+              <div className="vdlr-name" title={entry.filename}>
+                {entry.filename}
+              </div>
               <div className="vdlr-meta">
                 <span className="vhist-time">{time}</span>
-                <span className="vhist-tag" style={{ color: tag.color }}>{tag.label}</span>
+                <span className="vhist-tag" style={{ color: tag.color }}>
+                  {tag.label}
+                </span>
               </div>
             </div>
           </div>
           <div className="vdlr-btns">
             {canToggle && (
-              <IconButton aria-label={expanded ? 'Text ausblenden' : 'Text anzeigen'} onClick={toggle}>
+              <IconButton
+                aria-label={expanded ? 'Text ausblenden' : 'Text anzeigen'}
+                onClick={toggle}
+              >
                 <IconText />
               </IconButton>
             )}
-            <IconButton aria-label="Ordner öffnen" onClick={() => snatchy.openFolder(entry.outputFolder)}><IconFolder /></IconButton>
-            <IconButton aria-label="Aus Verlauf entfernen" onClick={() => removeHistoryEntry(entry.id)}><IconTrash /></IconButton>
+            <IconButton
+              aria-label="Ordner öffnen"
+              onClick={() => snatchy.openFolder(entry.outputFolder)}
+            >
+              <IconFolder />
+            </IconButton>
+            <IconButton
+              aria-label="Aus Verlauf entfernen"
+              onClick={() => removeHistoryEntry(entry.id)}
+            >
+              <IconTrash />
+            </IconButton>
           </div>
         </div>
         {expanded && canToggle && (
           <div className="vtxt-panel">
-            <textarea className="vtxt-area" readOnly value={entry.transcriptText} onFocus={e => e.target.select()} />
+            <textarea
+              className="vtxt-area"
+              readOnly
+              value={entry.transcriptText}
+              onFocus={(e) => e.target.select()}
+            />
             <div className="vtxt-actions">
-              <Button variant="neutral" onClick={() => copyTranscript(entry.id, entry.transcriptText)}>Text kopieren</Button>
+              <Button
+                variant="neutral"
+                onClick={() => copyTranscript(entry.id, entry.transcriptText)}
+              >
+                Text kopieren
+              </Button>
               {copiedHistoryId === entry.id && <span className="vtxt-copied">Kopiert!</span>}
             </div>
           </div>
@@ -790,33 +1242,72 @@ function VelaApp() {
     // Gray out formats that cannot match the pasted URL: for a
     // detected RSS feed video/audio/transcript are impossible, for every
     // other URL podcast is impossible. Empty field -> no restriction.
-    const disabledFormats = !url.trim() ? [] : looksLikePodcastFeed(url) ? ['video', 'audio', 'transcript'] : ['podcast'];
+    const disabledFormats = !url.trim()
+      ? []
+      : looksLikePodcastFeed(url)
+        ? ['video', 'audio', 'transcript']
+        : ['podcast'];
     return (
-    <div className="input-card">
-      {UrlBar({
-        value: url, onChange: setUrl, onPaste: (text) => setUrl(text),
-        placeholder: format === 'podcast' ? 'Podcast-RSS-Feed-Link einfügen...' : 'Video- oder Playlist-URL einfügen... (auch mehrere, eine pro Zeile)'
-      })}
-      {platform && (
-        <div className="platform-badge">
-          <span className="platform-badge-dot" />
-          {platform.label} erkannt
-          {platform.note && <span className="platform-badge-note"> · {platform.note}</span>}
+      <div className="input-card">
+        {UrlBar({
+          value: url,
+          onChange: setUrl,
+          onPaste: (text) => setUrl(text),
+          placeholder:
+            format === 'podcast'
+              ? 'Podcast-RSS-Feed-Link einfügen...'
+              : 'Video- oder Playlist-URL einfügen... (auch mehrere, eine pro Zeile)',
+        })}
+        {platform && (
+          <div className="platform-badge">
+            <span className="platform-badge-dot" />
+            {platform.label} erkannt
+            {platform.note && <span className="platform-badge-note"> · {platform.note}</span>}
+          </div>
+        )}
+        <div className="opts-row">
+          {FormatToggle({
+            value: format,
+            disabled: disabledFormats,
+            onChange: (v) => {
+              setFormat(v);
+              if (v === 'video') setQuality('best');
+              else if (v === 'audio') setQuality('256k');
+            },
+          })}
+          {format !== 'transcript' && (
+            <div style={{ width: 155 }}>
+              <Select value={quality} onChange={setQuality} options={qualityOptions} />
+            </div>
+          )}
+          <div style={{ flex: 1 }} />
+          <button
+            className="settings-btn"
+            onClick={() => setShowSettings(true)}
+            aria-label="Einstellungen"
+            title="Einstellungen"
+          >
+            <IconGear />
+          </button>
+          <Button
+            variant={url.trim() ? 'primary' : 'neutral'}
+            disabled={!url.trim()}
+            onClick={addDownload}
+          >
+            <IconDownload />{' '}
+            {format === 'podcast'
+              ? 'Folgen auswählen'
+              : autoStart
+                ? 'Herunterladen'
+                : 'Zur Warteschlange'}
+          </Button>
         </div>
-      )}
-      <div className="opts-row">
-        {FormatToggle({ value: format, disabled: disabledFormats, onChange: (v) => { setFormat(v); if (v === 'video') setQuality('best'); else if (v === 'audio') setQuality('256k'); } })}
-        {format !== 'transcript' && <div style={{ width: 155 }}><Select value={quality} onChange={setQuality} options={qualityOptions} /></div>}
-        <div style={{ flex: 1 }} />
-        <button className="settings-btn" onClick={() => setShowSettings(true)} aria-label="Einstellungen" title="Einstellungen">
-          <IconGear />
-        </button>
-        <Button variant={url.trim() ? 'primary' : 'neutral'} disabled={!url.trim()} onClick={addDownload}>
-          <IconDownload /> {format === 'podcast' ? 'Folgen auswählen' : (autoStart ? 'Herunterladen' : 'Zur Warteschlange')}
-        </Button>
+        {looksLikePlaylist(url) && (
+          <div className="pl-anim">
+            {PlaylistMode({ mode: playlistMode, onChange: setPlaylistMode })}
+          </div>
+        )}
       </div>
-      {looksLikePlaylist(url) && <div className="pl-anim">{PlaylistMode({ mode: playlistMode, onChange: setPlaylistMode })}</div>}
-    </div>
     );
   };
 
@@ -841,23 +1332,45 @@ function VelaApp() {
             <span className="dl-htitle">Warteschlange</span>
             {activeCount > 0 && <Badge variant="primary">{activeCount} aktiv</Badge>}
             <div style={{ flex: 1 }} />
-            {downloads.some(d => d.status === 'error') && <button className="dl-clear" onClick={clearErrors}>Fehlgeschlagene entfernen</button>}
+            {downloads.some((d) => d.status === 'error') && (
+              <button className="dl-clear" onClick={clearErrors}>
+                Fehlgeschlagene entfernen
+              </button>
+            )}
           </div>
-          {downloads.length === 0
-            ? <div className="empty"><p>Noch keine begonnenen Downloads.</p></div>
-            : <div className="dl-list">{downloads.map(d => <React.Fragment key={d.id}>{DownloadItem({ download: d })}</React.Fragment>)}</div>
-          }
+          {downloads.length === 0 ? (
+            <div className="empty">
+              <p>Noch keine begonnenen Downloads.</p>
+            </div>
+          ) : (
+            <div className="dl-list">
+              {downloads.map((d) => (
+                <React.Fragment key={d.id}>{DownloadItem({ download: d })}</React.Fragment>
+              ))}
+            </div>
+          )}
         </div>
         <div className="dl-section">
           <div className="dl-header">
             <span className="dl-htitle">Verlauf</span>
             <div style={{ flex: 1 }} />
-            {history.length > 0 && <button className="dl-clear" onClick={clearHistory}>Verlauf leeren</button>}
+            {history.length > 0 && (
+              <button className="dl-clear" onClick={clearHistory}>
+                Verlauf leeren
+              </button>
+            )}
           </div>
-          {history.length === 0
-            ? <div className="empty"><p>Noch keine abgeschlossenen Downloads.</p></div>
-            : <div className="dl-list">{history.map(h => <React.Fragment key={h.id}>{HistoryItem({ entry: h })}</React.Fragment>)}</div>
-          }
+          {history.length === 0 ? (
+            <div className="empty">
+              <p>Noch keine abgeschlossenen Downloads.</p>
+            </div>
+          ) : (
+            <div className="dl-list">
+              {history.map((h) => (
+                <React.Fragment key={h.id}>{HistoryItem({ entry: h })}</React.Fragment>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -883,47 +1396,93 @@ function VelaApp() {
       <div className="settings-group">
         <span className="settings-group-title">Standard</span>
         {SettingsCard({
-          label: 'Download-Ort', hint: folder,
+          label: 'Download-Ort',
+          hint: folder,
           children: (
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
               <Input value={folder} onChange={setFolder} style={{ flex: 1, minWidth: '200px' }} />
-              <Button variant="neutral" onClick={chooseFolder}>Durchsuchen</Button>
+              <Button variant="neutral" onClick={chooseFolder}>
+                Durchsuchen
+              </Button>
             </div>
-          )
+          ),
         })}
         <div className="settings-cols">
           <div className="settings-col">
-            {SettingsCard({ children: <Switch checked={autoStart} onChange={setAutoStart} label="Direkt nach Hinzufügen starten" /> })}
-            {SettingsCard({ children: <Switch checked={openAfter} onChange={setOpenAfter} label="Ordner nach Abschluss öffnen" /> })}
             {SettingsCard({
-              hint: 'Öffnet die heruntergeladene Datei direkt mit der Standard-App.',
-              children: <Switch checked={openFileAfter} onChange={setOpenFileAfter} label="Datei nach Abschluss öffnen" />
+              children: (
+                <Switch
+                  checked={autoStart}
+                  onChange={setAutoStart}
+                  label="Direkt nach Hinzufügen starten"
+                />
+              ),
             })}
             {SettingsCard({
-              label: 'Cover-Bild', hint: 'Bettet das Video-Thumbnail als Cover-Art ein – bei Video (MP4) und Audio inkl. Podcast-Folgen (MP3). Bei Transkripten (TXT) nur als Vorschau im Verlauf, da reiner Text.',
               children: (
-                <Select value={coverArt} onChange={setCoverArt} options={[
-                  { value: 'default', label: 'Standard (kein Cover)' },
-                  { value: 'thumbnail', label: 'Automatisch: Video-Thumbnail als Cover' }
-                ]} />
-              )
+                <Switch
+                  checked={openAfter}
+                  onChange={setOpenAfter}
+                  label="Ordner nach Abschluss öffnen"
+                />
+              ),
+            })}
+            {SettingsCard({
+              hint: 'Öffnet die heruntergeladene Datei direkt mit der Standard-App.',
+              children: (
+                <Switch
+                  checked={openFileAfter}
+                  onChange={setOpenFileAfter}
+                  label="Datei nach Abschluss öffnen"
+                />
+              ),
+            })}
+            {SettingsCard({
+              label: 'Cover-Bild',
+              hint: 'Bettet das Video-Thumbnail als Cover-Art ein – bei Video (MP4) und Audio inkl. Podcast-Folgen (MP3). Bei Transkripten (TXT) nur als Vorschau im Verlauf, da reiner Text.',
+              children: (
+                <Select
+                  value={coverArt}
+                  onChange={setCoverArt}
+                  options={[
+                    { value: 'default', label: 'Standard (kein Cover)' },
+                    { value: 'thumbnail', label: 'Automatisch: Video-Thumbnail als Cover' },
+                  ]}
+                />
+              ),
             })}
           </div>
           <div className="settings-col">
-            {SettingsCard({ children: <Switch checked={notifications} onChange={setNotifications} label="Benachrichtigung bei Fertigstellung" /> })}
             {SettingsCard({
-              label: 'Dateinamen-Kodierung', hint: 'UTF-8 wird empfohlen und funktioniert praktisch überall.',
               children: (
-                <Select value={encoding} onChange={setEncoding} options={[
-                  { value: 'utf-8', label: 'UTF-8 (empfohlen)' },
-                  { value: 'cp1252', label: 'ANSI / Windows-1252' },
-                  { value: 'system', label: 'System-Standard' }
-                ]} />
-              )
+                <Switch
+                  checked={notifications}
+                  onChange={setNotifications}
+                  label="Benachrichtigung bei Fertigstellung"
+                />
+              ),
             })}
             {SettingsCard({
-              label: 'Transkript-Sprache', hint: 'Wird normalerweise automatisch erkannt.',
-              children: <Select value={transcriptLang} onChange={setTranscriptLang} options={langOptions} />
+              label: 'Dateinamen-Kodierung',
+              hint: 'UTF-8 wird empfohlen und funktioniert praktisch überall.',
+              children: (
+                <Select
+                  value={encoding}
+                  onChange={setEncoding}
+                  options={[
+                    { value: 'utf-8', label: 'UTF-8 (empfohlen)' },
+                    { value: 'cp1252', label: 'ANSI / Windows-1252' },
+                    { value: 'system', label: 'System-Standard' },
+                  ]}
+                />
+              ),
+            })}
+            {SettingsCard({
+              label: 'Transkript-Sprache',
+              hint: 'Wird normalerweise automatisch erkannt.',
+              children: (
+                <Select value={transcriptLang} onChange={setTranscriptLang} options={langOptions} />
+              ),
             })}
           </div>
         </div>
@@ -932,48 +1491,73 @@ function VelaApp() {
       <div className="settings-group">
         <button
           className={`settings-advanced-toggle${showAdvanced ? ' open' : ''}`}
-          onClick={() => setShowAdvanced(v => !v)}
+          onClick={() => setShowAdvanced((v) => !v)}
           aria-expanded={showAdvanced}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
           Advanced
         </button>
         {showAdvanced && (
           <div className="settings-cols">
             <div className="settings-col">
               {SettingsCard({
-                label: 'Browser-Cookies', hint: 'Nötig bei Login/Altersschranken. Browser muss geschlossen sein.',
+                label: 'Browser-Cookies',
+                hint: 'Nötig bei Login/Altersschranken. Browser muss geschlossen sein.',
                 children: (
-                  <Select value={cookiesBrowser} onChange={setCookiesBrowser} options={[
-                    { value: 'none', label: 'Keine' },
-                    { value: 'chrome', label: 'Chrome' },
-                    { value: 'firefox', label: 'Firefox' },
-                    { value: 'edge', label: 'Edge' },
-                    { value: 'brave', label: 'Brave' },
-                    { value: 'opera', label: 'Opera' },
-                    { value: 'vivaldi', label: 'Vivaldi' },
-                    { value: 'chromium', label: 'Chromium' },
-                    { value: 'whale', label: 'Whale' }
-                  ]} />
-                )
+                  <Select
+                    value={cookiesBrowser}
+                    onChange={setCookiesBrowser}
+                    options={[
+                      { value: 'none', label: 'Keine' },
+                      { value: 'chrome', label: 'Chrome' },
+                      { value: 'firefox', label: 'Firefox' },
+                      { value: 'edge', label: 'Edge' },
+                      { value: 'brave', label: 'Brave' },
+                      { value: 'opera', label: 'Opera' },
+                      { value: 'vivaldi', label: 'Vivaldi' },
+                      { value: 'chromium', label: 'Chromium' },
+                      { value: 'whale', label: 'Whale' },
+                    ]}
+                  />
+                ),
               })}
               {SettingsCard({
-                children: <Switch checked={playwrightFallback} onChange={setPlaywrightFallback} label="Fallback für schwierige Seiten (experimentell)" />,
-                hint: 'Hilft bei Seiten, die sonst nicht funktionieren, ist aber langsamer.'
+                children: (
+                  <Switch
+                    checked={playwrightFallback}
+                    onChange={setPlaywrightFallback}
+                    label="Fallback für schwierige Seiten (experimentell)"
+                  />
+                ),
+                hint: 'Hilft bei Seiten, die sonst nicht funktionieren, ist aber langsamer.',
               })}
             </div>
             <div className="settings-col">
               {SettingsCard({
-                label: 'Whisper-Modell', hint: 'Größere Modelle sind genauer, aber deutlich langsamer.',
+                label: 'Whisper-Modell',
+                hint: 'Größere Modelle sind genauer, aber deutlich langsamer.',
                 children: (
-                  <Select value={whisperModel} onChange={setWhisperModel} options={[
-                    { value: 'tiny', label: 'tiny – sehr schnell, ungenau' },
-                    { value: 'base', label: 'base – schnell (empfohlen)' },
-                    { value: 'small', label: 'small – genauer, langsamer' },
-                    { value: 'medium', label: 'medium – sehr genau, langsam' },
-                    { value: 'large', label: 'large – beste Qualität, sehr langsam' }
-                  ]} />
-                )
+                  <Select
+                    value={whisperModel}
+                    onChange={setWhisperModel}
+                    options={[
+                      { value: 'tiny', label: 'tiny – sehr schnell, ungenau' },
+                      { value: 'base', label: 'base – schnell (empfohlen)' },
+                      { value: 'small', label: 'small – genauer, langsamer' },
+                      { value: 'medium', label: 'medium – sehr genau, langsam' },
+                      { value: 'large', label: 'large – beste Qualität, sehr langsam' },
+                    ]}
+                  />
+                ),
               })}
             </div>
           </div>
@@ -988,45 +1572,63 @@ function VelaApp() {
   const PodcastPickerModal = () => {
     if (!podcastPicker) return null;
     const { loading, error, episodes } = podcastPicker;
-    const selectedCount = episodes.filter(ep => ep.selected).length;
+    const selectedCount = episodes.filter((ep) => ep.selected).length;
     // Only for display/logic of the First/Last buttons - the input field itself
     // stays empty as long as the user has not entered anything (no forced "0").
     const episodeCount = Number(episodeCountInput) || 0;
 
     return (
       <div className="settings-overlay" onClick={closePodcastPicker}>
-        <div className="podpick-content" onClick={e => e.stopPropagation()}>
+        <div className="podpick-content" onClick={(e) => e.stopPropagation()}>
           <div className="podpick-header">
-            <span className="podpick-title"><IconPodcast /> Folgen auswählen</span>
-            <IconButton aria-label="Schließen" onClick={closePodcastPicker}><IconClose /></IconButton>
+            <span className="podpick-title">
+              <IconPodcast /> Folgen auswählen
+            </span>
+            <IconButton aria-label="Schließen" onClick={closePodcastPicker}>
+              <IconClose />
+            </IconButton>
           </div>
 
           {loading && (
-            <div className="podpick-status"><Spinner size="sm" color="primary" /> Feed wird geladen …</div>
+            <div className="podpick-status">
+              <Spinner size="sm" color="primary" /> Feed wird geladen …
+            </div>
           )}
 
           {!loading && error && (
-            <div className="podpick-status podpick-status-error"><IconWarn /> {error}</div>
+            <div className="podpick-status podpick-status-error">
+              <IconWarn /> {error}
+            </div>
           )}
 
           {!loading && !error && (
             <>
               <div className="podpick-toolbar">
-                <div className="podpick-count-line">{selectedCount} von {episodes.length}</div>
+                <div className="podpick-count-line">
+                  {selectedCount} von {episodes.length}
+                </div>
                 <div className="podpick-toolbar-row">
                   <div className="podpick-toolbar-group">
-                    <button className="podpick-chip" onClick={() => selectAllEpisodes(true)}>Alle auswählen</button>
-                    <button className="podpick-chip" onClick={() => selectAllEpisodes(false)}>Alle abwählen</button>
+                    <button className="podpick-chip" onClick={() => selectAllEpisodes(true)}>
+                      Alle auswählen
+                    </button>
+                    <button className="podpick-chip" onClick={() => selectAllEpisodes(false)}>
+                      Alle abwählen
+                    </button>
                   </div>
                   <div className="podpick-toolbar-group">
-                    <button className="podpick-chip" onClick={() => selectFirstN(episodeCount)}>Erste {episodeCount}</button>
-                    <button className="podpick-chip" onClick={() => selectLastN(episodeCount)}>Letzte {episodeCount}</button>
+                    <button className="podpick-chip" onClick={() => selectFirstN(episodeCount)}>
+                      Erste {episodeCount}
+                    </button>
+                    <button className="podpick-chip" onClick={() => selectLastN(episodeCount)}>
+                      Letzte {episodeCount}
+                    </button>
                     <input
                       className="podpick-count-inp"
                       type="number"
                       min="0"
                       value={episodeCountInput}
-                      onChange={e => {
+                      onChange={(e) => {
                         const raw = e.target.value;
                         // Allow digits only; empty stays empty (no forced "0").
                         if (raw === '' || /^\d+$/.test(raw)) {
@@ -1040,15 +1642,31 @@ function VelaApp() {
               </div>
 
               <div className="podpick-list">
-                {episodes.map(ep => (
+                {episodes.map((ep) => (
                   <label key={ep.idx} className={`podpick-row${ep.selected ? ' checked' : ''}`}>
                     <span className="podpick-check" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
                     </span>
-                    <input type="checkbox" checked={ep.selected} onChange={() => toggleEpisode(ep.idx)} hidden />
+                    <input
+                      type="checkbox"
+                      checked={ep.selected}
+                      onChange={() => toggleEpisode(ep.idx)}
+                      hidden
+                    />
                     <div className="podpick-row-body">
                       <div className="podpick-row-title">{ep.title}</div>
-                      {ep.pubDate && <div className="podpick-row-date">{formatPubDate(ep.pubDate)}</div>}
+                      {ep.pubDate && (
+                        <div className="podpick-row-date">{formatPubDate(ep.pubDate)}</div>
+                      )}
                     </div>
                   </label>
                 ))}
@@ -1056,9 +1674,16 @@ function VelaApp() {
 
               <div className="podpick-footer">
                 <div style={{ flex: 1 }} />
-                <Button variant="neutral" onClick={closePodcastPicker}>Abbrechen</Button>
-                <Button variant="primary" disabled={selectedCount === 0} onClick={confirmPodcastPicker}>
-                  <IconDownload /> {selectedCount} Folge{selectedCount === 1 ? '' : 'n'} herunterladen
+                <Button variant="neutral" onClick={closePodcastPicker}>
+                  Abbrechen
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={selectedCount === 0}
+                  onClick={confirmPodcastPicker}
+                >
+                  <IconDownload /> {selectedCount} Folge{selectedCount === 1 ? '' : 'n'}{' '}
+                  herunterladen
                 </Button>
               </div>
             </>
@@ -1093,20 +1718,88 @@ function VelaApp() {
 
     return (
       <div className="vft" role="group">
-        <div className="vft-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }} />
-        <button ref={(el) => { btnRefs.current.video = el; }} className={`vft-btn vid${isSelected('video') ? ' on' : ''}${isDisabled('video') ? ' vft-disabled' : ''}`} disabled={isDisabled('video')} title={isDisabled('video') ? disabledTitle : undefined} onClick={() => onChange('video')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 8-6 4 6 4V8z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg>
+        <div
+          className="vft-indicator"
+          style={{ transform: `translateX(${indicator.left}px)`, width: `${indicator.width}px` }}
+        />
+        <button
+          ref={(el) => {
+            btnRefs.current.video = el;
+          }}
+          className={`vft-btn vid${isSelected('video') ? ' on' : ''}${isDisabled('video') ? ' vft-disabled' : ''}`}
+          disabled={isDisabled('video')}
+          title={isDisabled('video') ? disabledTitle : undefined}
+          onClick={() => onChange('video')}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m22 8-6 4 6 4V8z" />
+            <rect width="14" height="12" x="2" y="6" rx="2" />
+          </svg>
           Video <span className="vft-tag">MP4</span>
         </button>
-        <button ref={(el) => { btnRefs.current.audio = el; }} className={`vft-btn aud${isSelected('audio') ? ' on' : ''}${isDisabled('audio') ? ' vft-disabled' : ''}`} disabled={isDisabled('audio')} title={isDisabled('audio') ? disabledTitle : undefined} onClick={() => onChange('audio')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <button
+          ref={(el) => {
+            btnRefs.current.audio = el;
+          }}
+          className={`vft-btn aud${isSelected('audio') ? ' on' : ''}${isDisabled('audio') ? ' vft-disabled' : ''}`}
+          disabled={isDisabled('audio')}
+          title={isDisabled('audio') ? disabledTitle : undefined}
+          onClick={() => onChange('audio')}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+          </svg>
           Audio <span className="vft-tag">MP3</span>
         </button>
-        <button ref={(el) => { btnRefs.current.transcript = el; }} className={`vft-btn tns${isSelected('transcript') ? ' on' : ''}${isDisabled('transcript') ? ' vft-disabled' : ''}`} disabled={isDisabled('transcript')} title={isDisabled('transcript') ? disabledTitle : undefined} onClick={() => onChange('transcript')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+        <button
+          ref={(el) => {
+            btnRefs.current.transcript = el;
+          }}
+          className={`vft-btn tns${isSelected('transcript') ? ' on' : ''}${isDisabled('transcript') ? ' vft-disabled' : ''}`}
+          disabled={isDisabled('transcript')}
+          title={isDisabled('transcript') ? disabledTitle : undefined}
+          onClick={() => onChange('transcript')}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2v6h6" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="16" y2="17" />
+          </svg>
           Transkript <span className="vft-tag">TXT</span>
         </button>
-        <button ref={(el) => { btnRefs.current.podcast = el; }} className={`vft-btn pod${isSelected('podcast') ? ' on' : ''}${isDisabled('podcast') ? ' vft-disabled' : ''}`} disabled={isDisabled('podcast')} title={isDisabled('podcast') ? disabledTitle : undefined} onClick={() => onChange('podcast')}>
+        <button
+          ref={(el) => {
+            btnRefs.current.podcast = el;
+          }}
+          className={`vft-btn pod${isSelected('podcast') ? ' on' : ''}${isDisabled('podcast') ? ' vft-disabled' : ''}`}
+          disabled={isDisabled('podcast')}
+          title={isDisabled('podcast') ? disabledTitle : undefined}
+          onClick={() => onChange('podcast')}
+        >
           <IconPodcast />
           Podcast <span className="vft-tag">RSS</span>
         </button>
@@ -1117,19 +1810,88 @@ function VelaApp() {
   // Playlist mode
   function PlaylistMode({ mode, onChange }) {
     const opts = [
-      { v: 'single', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 8-6 4 6 4V8z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg>, name: 'Nur dieses Video', desc: 'Playlist ignorieren' },
-      { v: 'split', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="4" rx="1"/><rect x="2" y="10" width="20" height="4" rx="1"/><rect x="2" y="17" width="20" height="4" rx="1"/></svg>, name: 'Getrennte Videos', desc: 'Jeder Titel als eigene Datei' },
-      { v: 'combined', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3v18"/><path d="M17 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>, name: 'Ein langes Video', desc: 'Ganze Playlist zu einer Datei' },
+      {
+        v: 'single',
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m22 8-6 4 6 4V8z" />
+            <rect width="14" height="12" x="2" y="6" rx="2" />
+          </svg>
+        ),
+        name: 'Nur dieses Video',
+        desc: 'Playlist ignorieren',
+      },
+      {
+        v: 'split',
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="2" y="3" width="20" height="4" rx="1" />
+            <rect x="2" y="10" width="20" height="4" rx="1" />
+            <rect x="2" y="17" width="20" height="4" rx="1" />
+          </svg>
+        ),
+        name: 'Getrennte Videos',
+        desc: 'Jeder Titel als eigene Datei',
+      },
+      {
+        v: 'combined',
+        icon: (
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M7 3v18" />
+            <path d="M17 3v18" />
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M3 7.5h4" />
+            <path d="M3 12h18" />
+            <path d="M3 16.5h4" />
+            <path d="M17 7.5h4" />
+            <path d="M17 16.5h4" />
+          </svg>
+        ),
+        name: 'Ein langes Video',
+        desc: 'Ganze Playlist zu einer Datei',
+      },
     ];
     return (
       <div className="vpm">
         <span className="vpm-lbl">Playlist Modus</span>
         <div className="vpm-opts">
-          {opts.map(o => (
-            <div key={o.v} className={`vpm-opt${mode === o.v ? ' vpm-active' : ''}`} onClick={() => onChange(o.v)} role="radio" aria-checked={mode === o.v}>
+          {opts.map((o) => (
+            <div
+              key={o.v}
+              className={`vpm-opt${mode === o.v ? ' vpm-active' : ''}`}
+              onClick={() => onChange(o.v)}
+              role="radio"
+              aria-checked={mode === o.v}
+            >
               <div className="vpm-ico">{o.icon}</div>
-              <div><div className="vpm-name">{o.name}</div><div className="vpm-desc">{o.desc}</div></div>
-              <div className="vpm-dot"><div className="vpm-dot-in"/></div>
+              <div>
+                <div className="vpm-name">{o.name}</div>
+                <div className="vpm-desc">{o.desc}</div>
+              </div>
+              <div className="vpm-dot">
+                <div className="vpm-dot-in" />
+              </div>
             </div>
           ))}
         </div>
@@ -1143,10 +1905,10 @@ function VelaApp() {
     const handlePaste = async () => {
       try {
         const text = await navigator.clipboard.readText();
-        onChange && onChange(text);
-        onPaste && onPaste(text);
+        if (onChange) onChange(text);
+        if (onPaste) onPaste(text);
       } catch {
-        onPaste && onPaste('');
+        if (onPaste) onPaste('');
       }
     };
     // A click anywhere in the field (except the paste button) should focus the text field,
@@ -1160,9 +1922,42 @@ function VelaApp() {
     };
     return (
       <div className={`vurl${filled ? ' filled' : ''}`} onMouseDown={focusInput}>
-        <input className="vurl-inp" value={value} onChange={e => onChange && onChange(e.target.value)} placeholder={placeholder || "Video- oder Playlist-URL einfügen..."} spellCheck={false} autoComplete="off"/>
-        {filled && <button className="vurl-clr" onClick={() => onChange && onChange('')} aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>}
-        <button className="vurl-paste" onClick={handlePaste}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>Paste</button>
+        <input
+          className="vurl-inp"
+          value={value}
+          onChange={(e) => onChange && onChange(e.target.value)}
+          placeholder={placeholder || 'Video- oder Playlist-URL einfügen...'}
+          spellCheck={false}
+          autoComplete="off"
+        />
+        {filled && (
+          <button className="vurl-clr" onClick={() => onChange && onChange('')} aria-label="Clear">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        )}
+        <button className="vurl-paste" onClick={handlePaste}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect width="8" height="4" x="8" y="2" rx="1" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          </svg>
+          Paste
+        </button>
       </div>
     );
   }
@@ -1171,14 +1966,27 @@ function VelaApp() {
   const TitleBar = () => (
     <div className="titlebar">
       <div className="tb-brand">
-        <img className="tb-icon" src="../assets/icons/icon-512.png" alt="" width="20" height="20" draggable="false" />
+        <img
+          className="tb-icon"
+          src="../assets/icons/icon-512.png"
+          alt=""
+          width="20"
+          height="20"
+          draggable="false"
+        />
         <span className="tb-name">Snatchy</span>
       </div>
       <div className="tb-space" />
       <div className="tb-wc">
-        <button className="tc" title="Minimieren" onClick={() => window.electron.minimize()}><IconMinimize /></button>
-        <button className="tc" title="Maximieren" onClick={() => window.electron.maximize()}><IconMaximize /></button>
-        <button className="tc tc-x" title="Schließen" onClick={() => window.electron.close()}><IconClose /></button>
+        <button className="tc" title="Minimieren" onClick={() => window.electron.minimize()}>
+          <IconMinimize />
+        </button>
+        <button className="tc" title="Maximieren" onClick={() => window.electron.maximize()}>
+          <IconMaximize />
+        </button>
+        <button className="tc tc-x" title="Schließen" onClick={() => window.electron.close()}>
+          <IconClose />
+        </button>
       </div>
     </div>
   );
@@ -1186,9 +1994,14 @@ function VelaApp() {
   // Status bar
   const StatusBar = () => (
     <div className="sbar">
-      {activeCount > 0
-        ? <span className="sb-txt"><Spinner size="xs" color="primary" />{activeCount} Download{activeCount > 1 ? 's' : ''} aktiv</span>
-        : <span className="sb-txt">Bereit</span>}
+      {activeCount > 0 ? (
+        <span className="sb-txt">
+          <Spinner size="xs" color="primary" />
+          {activeCount} Download{activeCount > 1 ? 's' : ''} aktiv
+        </span>
+      ) : (
+        <span className="sb-txt">Bereit</span>
+      )}
       <span className="sb-txt">· {completedCount} abgeschlossen</span>
     </div>
   );
@@ -1197,14 +2010,16 @@ function VelaApp() {
   return (
     <div className="app">
       {TitleBar()}
-      <div className="content">
-        {DownloadsTab()}
-      </div>
+      <div className="content">{DownloadsTab()}</div>
       {StatusBar()}
       {showSettings && (
         <div className="settings-overlay" onClick={() => setShowSettings(false)}>
-          <div className="settings-overlay-content" onClick={e => e.stopPropagation()}>
-            <IconButton aria-label="Schließen" className="settings-close" onClick={() => setShowSettings(false)}>
+          <div className="settings-overlay-content" onClick={(e) => e.stopPropagation()}>
+            <IconButton
+              aria-label="Schließen"
+              className="settings-close"
+              onClick={() => setShowSettings(false)}
+            >
               <IconClose />
             </IconButton>
             <span className={`settings-saved${settingsSaved ? ' show' : ''}`}>Gespeichert</span>
@@ -1225,6 +2040,6 @@ if (typeof window.electron === 'undefined') {
   window.electron = {
     minimize: () => window.ipcRenderer && window.ipcRenderer.send('window:minimize'),
     maximize: () => window.ipcRenderer && window.ipcRenderer.send('window:maximize'),
-    close: () => window.ipcRenderer && window.ipcRenderer.send('window:close')
+    close: () => window.ipcRenderer && window.ipcRenderer.send('window:close'),
   };
 }

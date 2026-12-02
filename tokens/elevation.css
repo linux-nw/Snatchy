@@ -3,11 +3,11 @@
    ============================================================ */
 
 :root {
-  --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.30);
+  --shadow-xs: 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-sm: 0 2px 6px oklch(0 0 0 / 0.32);
   --shadow-md: 0 6px 16px oklch(0 0 0 / 0.38);
   --shadow-lg: 0 14px 36px oklch(0 0 0 / 0.46);
-  --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.50);
+  --shadow-pop: 0 10px 30px oklch(0 0 0 / 0.5);
 
   /* Inset for wells / pressed inputs */
   --shadow-inset: inset 0 1px 2px oklch(0 0 0 / 0.35);

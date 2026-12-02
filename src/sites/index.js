@@ -6,21 +6,21 @@
  * The order in the array does not matter, priority decides.
  */
 
-const { ResolverRegistry } = require("../core/registry");
-const { SiteResolver } = require("./SiteResolver");
-const { PodcastFeedSiteResolver, looksLikePodcastFeed } = require("./PodcastFeedSiteResolver");
-const { GenericPageSiteResolver } = require("./GenericPageSiteResolver");
+const { ResolverRegistry } = require('../core/registry');
+const { SiteResolver } = require('./SiteResolver');
+const { PodcastFeedSiteResolver, looksLikePodcastFeed } = require('./PodcastFeedSiteResolver');
+const { GenericPageSiteResolver } = require('./GenericPageSiteResolver');
 
 /**
  * @param {{ extra?: Array }} [options] additional resolvers (tests, plugins)
  * @returns {ResolverRegistry}
  */
 const createSiteRegistry = (options = {}) => {
-  const registry = new ResolverRegistry({ kind: "SiteResolver" });
+  const registry = new ResolverRegistry({ kind: 'SiteResolver' });
   registry.registerAll([
-    new PodcastFeedSiteResolver(),   // priority 90
+    new PodcastFeedSiteResolver(), // priority 90
     ...(options.extra || []),
-    new GenericPageSiteResolver()    // priority 1, catches everything else
+    new GenericPageSiteResolver(), // priority 1, catches everything else
   ]);
   return registry;
 };
@@ -30,5 +30,5 @@ module.exports = {
   SiteResolver,
   PodcastFeedSiteResolver,
   GenericPageSiteResolver,
-  looksLikePodcastFeed
+  looksLikePodcastFeed,
 };

@@ -16,11 +16,13 @@
 const findStreamWithPlaywright = async (url, sendLog = () => {}) => {
   let pw;
   try {
-    pw = require("playwright");
+    pw = require('playwright');
   } catch {
     throw Object.assign(
-      new Error("Playwright nicht installiert. Bitte ausführen: npm install playwright && npx playwright install chromium"),
-      { code: "PLAYWRIGHT_MISSING" }
+      new Error(
+        'Playwright nicht installiert. Bitte ausführen: npm install playwright && npx playwright install chromium',
+      ),
+      { code: 'PLAYWRIGHT_MISSING' },
     );
   }
 
@@ -30,8 +32,10 @@ const findStreamWithPlaywright = async (url, sendLog = () => {}) => {
   } catch (err) {
     if (/executable|not found|ENOENT/i.test(err.message)) {
       throw Object.assign(
-        new Error("Playwright Chromium nicht gefunden. Bitte ausführen: npx playwright install chromium"),
-        { code: "PLAYWRIGHT_CHROMIUM_MISSING" }
+        new Error(
+          'Playwright Chromium nicht gefunden. Bitte ausführen: npx playwright install chromium',
+        ),
+        { code: 'PLAYWRIGHT_CHROMIUM_MISSING' },
       );
     }
     throw err;
@@ -40,7 +44,7 @@ const findStreamWithPlaywright = async (url, sendLog = () => {}) => {
   const page = await browser.newPage();
   const mediaUrls = new Set();
 
-  page.on("response", (res) => {
+  page.on('response', (res) => {
     const u = res.url();
     if (/\.m3u8(\?|$)|\.mp4(\?|$)|\.ts(\?|$)|\/manifest\b/i.test(u)) {
       mediaUrls.add(u);
@@ -48,26 +52,28 @@ const findStreamWithPlaywright = async (url, sendLog = () => {}) => {
   });
 
   try {
-    sendLog("Playwright: lade Seite in headless Chromium …");
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    sendLog('Playwright: lade Seite in headless Chromium …');
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await page.waitForTimeout(3_000);
 
     if (mediaUrls.size === 0) {
-      sendLog("Playwright: kein Stream nach Laden – versuche Play-Klick …");
+      sendLog('Playwright: kein Stream nach Laden – versuche Play-Klick …');
       try {
         const playEl = await page.$(
-          'video, [aria-label*="play" i], [class*="play-btn" i], button[class*="play" i]'
+          'video, [aria-label*="play" i], [class*="play-btn" i], button[class*="play" i]',
         );
         if (playEl) {
           await playEl.click();
           await page.waitForTimeout(5_000);
         }
-      } catch { /* no play element, continue */ }
+      } catch {
+        /* no play element, continue */
+      }
     }
 
     // Prefer .m3u8 (HLS), then .mp4, then the rest
     const sorted = [...mediaUrls].sort((a, b) => {
-      const score = (u) => (u.includes(".m3u8") ? 2 : u.includes(".mp4") ? 1 : 0);
+      const score = (u) => (u.includes('.m3u8') ? 2 : u.includes('.mp4') ? 1 : 0);
       return score(b) - score(a);
     });
     return sorted[0] || null;

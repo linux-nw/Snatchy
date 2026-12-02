@@ -67,7 +67,7 @@
  */
 
 /** Allowed protocols for resolver inputs. */
-const SUPPORTED_PROTOCOLS = new Set(["http:", "https:"]);
+const SUPPORTED_PROTOCOLS = new Set(['http:', 'https:']);
 
 /**
  * Tolerant URL parsing: returns the URL object or null (instead of throwing).
@@ -75,7 +75,7 @@ const SUPPORTED_PROTOCOLS = new Set(["http:", "https:"]);
  * @returns {URL|null}
  */
 const parseUrl = (url) => {
-  if (typeof url !== "string" || !url.trim()) return null;
+  if (typeof url !== 'string' || !url.trim()) return null;
   try {
     return new URL(url.trim());
   } catch {
@@ -98,7 +98,7 @@ const isHttpUrl = (url) => {
  */
 const hostOf = (url) => {
   const parsed = parseUrl(url);
-  return parsed ? parsed.hostname.toLowerCase().replace(/^www\./, "") : "";
+  return parsed ? parsed.hostname.toLowerCase().replace(/^www\./, '') : '';
 };
 
 /**
@@ -113,12 +113,12 @@ const hostMatches = (url, domains) => {
 };
 
 const toFiniteNumber = (value) => {
-  const n = typeof value === "string" ? Number.parseFloat(value) : value;
+  const n = typeof value === 'string' ? Number.parseFloat(value) : value;
   return Number.isFinite(n) ? n : undefined;
 };
 
 const toCleanString = (value) => {
-  if (typeof value !== "string") return undefined;
+  if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   return trimmed ? trimmed : undefined;
 };
@@ -129,7 +129,7 @@ const toCleanString = (value) => {
  * @returns {MediaFormat|null}
  */
 const normalizeFormat = (raw) => {
-  if (!raw || typeof raw !== "object") return null;
+  if (!raw || typeof raw !== 'object') return null;
   /** @type {MediaFormat} */
   const format = {};
   const formatId = toCleanString(raw.formatId !== undefined ? raw.formatId : raw.format_id);
@@ -161,12 +161,12 @@ const normalizeFormat = (raw) => {
  * @returns {ResolvedMedia}
  */
 const normalizeMedia = (raw, defaults = {}) => {
-  if (!raw || typeof raw !== "object") {
-    throw new TypeError("normalizeMedia: object expected.");
+  if (!raw || typeof raw !== 'object') {
+    throw new TypeError('normalizeMedia: object expected.');
   }
   const sourceUrl = toCleanString(raw.sourceUrl) || toCleanString(defaults.sourceUrl);
   if (!sourceUrl) {
-    throw new TypeError("normalizeMedia: sourceUrl missing.");
+    throw new TypeError('normalizeMedia: sourceUrl missing.');
   }
 
   /** @type {ResolvedMedia} */
@@ -193,7 +193,7 @@ const normalizeMedia = (raw, defaults = {}) => {
   const resolver = toCleanString(raw.resolver) || toCleanString(defaults.resolver);
   if (resolver) media.resolver = resolver;
   if (raw.requiresAuth !== undefined) media.requiresAuth = !!raw.requiresAuth;
-  if (raw.meta && typeof raw.meta === "object") media.meta = { ...raw.meta };
+  if (raw.meta && typeof raw.meta === 'object') media.meta = { ...raw.meta };
 
   return media;
 };
@@ -221,5 +221,5 @@ module.exports = {
   normalizeFormat,
   normalizeMedia,
   downloadUrlOf,
-  isResolved
+  isResolved,
 };

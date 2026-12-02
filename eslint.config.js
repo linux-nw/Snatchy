@@ -1,0 +1,36 @@
+// CommonJS on purpose: package.json has "type": "commonjs", because the Electron main process
+// and the sandboxed preload load these files with require.
+const js = require('@eslint/js');
+const globals = require('globals');
+const tseslint = require('typescript-eslint');
+
+module.exports = tseslint.config(
+  {
+    ignores: [
+      'dist/',
+      'release/',
+      'build/',
+      'vendor/',
+      'src/generated/',
+      'assets/lib/',
+      '_ds_bundle.js',
+      'cards/',
+      'components/',
+      'preview/',
+      'ui_kits/',
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  // Main process, preload, scripts and tests run in Node.
+  { languageOptions: { globals: globals.node } },
+  // CommonJS files may use require.
+  { files: ['**/*.js'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
+  // The renderer is a browser page; React and ReactDOM come from script tags, not from imports.
+  {
+    files: ['src/renderer.js'],
+    languageOptions: {
+      globals: { ...globals.browser, React: 'readonly', ReactDOM: 'readonly' },
+    },
+  },
+);

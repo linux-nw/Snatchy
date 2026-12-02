@@ -11,27 +11,27 @@
  * sources deliberately fail further down in the downloader.
  */
 
-const { ProviderResolver } = require("./ProviderResolver");
-const { parseUrl, isHttpUrl } = require("../core/types");
+const { ProviderResolver } = require('./ProviderResolver');
+const { parseUrl, isHttpUrl } = require('../core/types');
 
-const AUDIO_EXT = ["mp3", "m4a", "aac", "opus", "ogg", "oga", "flac", "wav"];
-const VIDEO_EXT = ["mp4", "m4v", "webm", "mov", "mkv", "ts"];
-const MANIFEST_EXT = ["m3u8", "mpd"];
+const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'opus', 'ogg', 'oga', 'flac', 'wav'];
+const VIDEO_EXT = ['mp4', 'm4v', 'webm', 'mov', 'mkv', 'ts'];
+const MANIFEST_EXT = ['m3u8', 'mpd'];
 const ALL_EXT = [...AUDIO_EXT, ...VIDEO_EXT, ...MANIFEST_EXT];
 
 /** Extension from the path (without query), lowercase, or "". */
 const extensionOf = (url) => {
   const parsed = parseUrl(url);
-  if (!parsed) return "";
+  if (!parsed) return '';
   const match = parsed.pathname.match(/\.([a-z0-9]{2,5})$/i);
-  return match ? match[1].toLowerCase() : "";
+  return match ? match[1].toLowerCase() : '';
 };
 
 class DirectMediaProviderResolver extends ProviderResolver {
   constructor() {
     // High priority: if the URL already is a media file, no
     // other resolver needs to guess any more.
-    super({ name: "direct-media", priority: 80 });
+    super({ name: 'direct-media', priority: 80 });
   }
 
   canHandle(url) {
@@ -47,14 +47,18 @@ class DirectMediaProviderResolver extends ProviderResolver {
     return {
       sourceUrl: url,
       mediaUrl: url,
-      provider: "direct",
-      formats: [{
-        url,
-        ext,
-        note: MANIFEST_EXT.includes(ext)
-          ? "Manifest (adaptive Streams)"
-          : (AUDIO_EXT.includes(ext) ? "Direkte Audiodatei" : "Direkte Videodatei")
-      }]
+      provider: 'direct',
+      formats: [
+        {
+          url,
+          ext,
+          note: MANIFEST_EXT.includes(ext)
+            ? 'Manifest (adaptive Streams)'
+            : AUDIO_EXT.includes(ext)
+              ? 'Direkte Audiodatei'
+              : 'Direkte Videodatei',
+        },
+      ],
     };
   }
 }
@@ -64,5 +68,5 @@ module.exports = {
   extensionOf,
   AUDIO_EXT,
   VIDEO_EXT,
-  MANIFEST_EXT
+  MANIFEST_EXT,
 };

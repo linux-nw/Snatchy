@@ -14,8 +14,8 @@
  * - every step is logged.
  */
 
-const { toResolveError, pickMostRelevantError, TERMINAL_CODES } = require("./errors");
-const { STEP, nullLogger } = require("./logger");
+const { toResolveError, pickMostRelevantError, TERMINAL_CODES } = require('./errors');
+const { STEP, nullLogger } = require('./logger');
 
 /**
  * @typedef {Object} FallbackStage
@@ -31,7 +31,7 @@ class FallbackManager {
    */
   constructor(options = {}) {
     this.logger = options.logger || nullLogger();
-    this.stopOn = typeof options.stopOn === "function" ? options.stopOn : null;
+    this.stopOn = typeof options.stopOn === 'function' ? options.stopOn : null;
   }
 
   /**
@@ -46,11 +46,11 @@ class FallbackManager {
     const errors = [];
 
     for (const stage of stages || []) {
-      if (!stage || typeof stage.run !== "function") continue;
+      if (!stage || typeof stage.run !== 'function') continue;
 
-      const skip = typeof stage.skip === "function" ? stage.skip(state) : false;
+      const skip = typeof stage.skip === 'function' ? stage.skip(state) : false;
       if (skip) {
-        const reason = typeof skip === "string" ? skip : "condition not met";
+        const reason = typeof skip === 'string' ? skip : 'condition not met';
         attempts.push({ stage: stage.name, skipped: true, reason });
         this.logger.step(STEP.FALLBACK, { resolver: stage.name, message: `skipped: ${reason}` });
         continue;
@@ -60,23 +60,44 @@ class FallbackManager {
       this.logger.step(STEP.RESOLVER_TRY, { resolver: stage.name });
       try {
         const value = await stage.run(state);
-        const accept = typeof stage.accept === "function"
-          ? stage.accept(value)
-          : (value !== null && value !== undefined && value !== false);
+        const accept =
+          typeof stage.accept === 'function'
+            ? stage.accept(value)
+            : value !== null && value !== undefined && value !== false;
         if (accept) {
           attempts.push({ stage: stage.name, ok: true, ms: Date.now() - startedAt });
           this.logger.step(STEP.RESOLVER_OK, { resolver: stage.name, ms: Date.now() - startedAt });
           return { ok: true, value, stage: stage.name, attempts };
         }
-        const empty = toResolveError(new Error("Kein Ergebnis."), { resolver: stage.name });
+        const empty = toResolveError(new Error('Kein Ergebnis.'), { resolver: stage.name });
         errors.push(empty);
-        attempts.push({ stage: stage.name, ok: false, code: empty.code, message: empty.message, ms: Date.now() - startedAt });
-        this.logger.step(STEP.RESOLVER_FAIL, { resolver: stage.name, code: empty.code, message: empty.message });
+        attempts.push({
+          stage: stage.name,
+          ok: false,
+          code: empty.code,
+          message: empty.message,
+          ms: Date.now() - startedAt,
+        });
+        this.logger.step(STEP.RESOLVER_FAIL, {
+          resolver: stage.name,
+          code: empty.code,
+          message: empty.message,
+        });
       } catch (rawError) {
         const error = toResolveError(rawError, { resolver: stage.name });
         errors.push(error);
-        attempts.push({ stage: stage.name, ok: false, code: error.code, message: error.message, ms: Date.now() - startedAt });
-        this.logger.step(STEP.RESOLVER_FAIL, { resolver: stage.name, code: error.code, message: error.message });
+        attempts.push({
+          stage: stage.name,
+          ok: false,
+          code: error.code,
+          message: error.message,
+          ms: Date.now() - startedAt,
+        });
+        this.logger.step(STEP.RESOLVER_FAIL, {
+          resolver: stage.name,
+          code: error.code,
+          message: error.message,
+        });
 
         if (TERMINAL_CODES.has(error.code) || (this.stopOn && this.stopOn(error, state))) {
           return { ok: false, error, stage: stage.name, attempts };

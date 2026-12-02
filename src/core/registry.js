@@ -11,16 +11,16 @@ const DEFAULT_PRIORITY = 50;
 
 /** Check the required shape of a resolver before it is registered. */
 const assertResolverShape = (resolver, kind) => {
-  if (!resolver || typeof resolver !== "object") {
+  if (!resolver || typeof resolver !== 'object') {
     throw new TypeError(`${kind}: resolver object expected.`);
   }
-  if (typeof resolver.name !== "string" || !resolver.name.trim()) {
+  if (typeof resolver.name !== 'string' || !resolver.name.trim()) {
     throw new TypeError(`${kind}: resolver needs a name.`);
   }
-  if (typeof resolver.canHandle !== "function") {
+  if (typeof resolver.canHandle !== 'function') {
     throw new TypeError(`${kind} "${resolver.name}": canHandle(url) missing.`);
   }
-  if (typeof resolver.resolve !== "function") {
+  if (typeof resolver.resolve !== 'function') {
     throw new TypeError(`${kind} "${resolver.name}": resolve(url, context) missing.`);
   }
 };
@@ -30,7 +30,7 @@ class ResolverRegistry {
    * @param {{ kind?: string, logger?: Object }} [options]
    */
   constructor(options = {}) {
-    this.kind = options.kind || "Resolver";
+    this.kind = options.kind || 'Resolver';
     /** @type {Array<{resolver: Object, priority: number, order: number}>} */
     this._items = [];
     this._counter = 0;
@@ -48,7 +48,9 @@ class ResolverRegistry {
     }
     const priority = Number.isFinite(options.priority)
       ? options.priority
-      : (Number.isFinite(resolver.priority) ? resolver.priority : DEFAULT_PRIORITY);
+      : Number.isFinite(resolver.priority)
+        ? resolver.priority
+        : DEFAULT_PRIORITY;
     this._items.push({ resolver, priority, order: this._counter++ });
     return this;
   }
@@ -76,7 +78,7 @@ class ResolverRegistry {
   list() {
     return this._items
       .slice()
-      .sort((a, b) => (b.priority - a.priority) || (a.order - b.order))
+      .sort((a, b) => b.priority - a.priority || a.order - b.order)
       .map((item) => item.resolver);
   }
 
@@ -84,7 +86,7 @@ class ResolverRegistry {
   describe() {
     return this._items
       .slice()
-      .sort((a, b) => (b.priority - a.priority) || (a.order - b.order))
+      .sort((a, b) => b.priority - a.priority || a.order - b.order)
       .map((item) => ({ name: item.resolver.name, priority: item.priority }));
   }
 
@@ -102,10 +104,10 @@ class ResolverRegistry {
       } catch (err) {
         // A faulty canHandle must not block the other resolvers.
         if (logger) {
-          logger.step("resolver-fail", {
+          logger.step('resolver-fail', {
             resolver: resolver.name,
-            code: "EXTRACTION_FAILED",
-            message: `canHandle threw: ${err && err.message ? err.message : err}`
+            code: 'EXTRACTION_FAILED',
+            message: `canHandle threw: ${err && err.message ? err.message : err}`,
           });
         }
         return false;

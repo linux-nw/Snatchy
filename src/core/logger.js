@@ -12,34 +12,55 @@
  */
 
 const STEP = {
-  INPUT: "input",
-  SITE_DETECTED: "site-detected",
-  PROVIDER_DETECTED: "provider-detected",
-  RESOLVER_TRY: "resolver-try",
-  RESOLVER_OK: "resolver-ok",
-  RESOLVER_FAIL: "resolver-fail",
-  FALLBACK: "fallback",
-  RESULT: "result",
-  CACHE_HIT: "cache-hit"
+  INPUT: 'input',
+  SITE_DETECTED: 'site-detected',
+  PROVIDER_DETECTED: 'provider-detected',
+  RESOLVER_TRY: 'resolver-try',
+  RESOLVER_OK: 'resolver-ok',
+  RESOLVER_FAIL: 'resolver-fail',
+  FALLBACK: 'fallback',
+  RESULT: 'result',
+  CACHE_HIT: 'cache-hit',
 };
 
-const REDACTED = "[redacted]";
+const REDACTED = '[redacted]';
 
 /** Query parameters that typically carry signatures/tokens. */
 const SENSITIVE_QUERY_PARAMS = [
-  "token", "access_token", "auth", "authorization", "sig", "signature",
-  "key", "apikey", "api_key", "password", "passwd", "pwd", "session",
-  "sessionid", "hash", "policy", "credential", "x-amz-signature"
+  'token',
+  'access_token',
+  'auth',
+  'authorization',
+  'sig',
+  'signature',
+  'key',
+  'apikey',
+  'api_key',
+  'password',
+  'passwd',
+  'pwd',
+  'session',
+  'sessionid',
+  'hash',
+  'policy',
+  'credential',
+  'x-amz-signature',
 ];
 
 /** Header names whose values are never logged. */
 const SENSITIVE_HEADERS = new Set([
-  "cookie", "set-cookie", "authorization", "proxy-authorization",
-  "x-api-key", "x-auth-token", "x-csrf-token"
+  'cookie',
+  'set-cookie',
+  'authorization',
+  'proxy-authorization',
+  'x-api-key',
+  'x-auth-token',
+  'x-csrf-token',
 ]);
 
 /** Object keys that must never appear in the log. */
-const SENSITIVE_KEYS = /^(cookies?|token|access_?token|refresh_?token|password|passwd|pwd|secret|authorization|auth_?header|session_?id|api_?key|credential)s?$/i;
+const SENSITIVE_KEYS =
+  /^(cookies?|token|access_?token|refresh_?token|password|passwd|pwd|secret|authorization|auth_?header|session_?id|api_?key|credential)s?$/i;
 
 /**
  * Removes signature/token parameters from a URL. Invalid URLs are returned
@@ -47,7 +68,7 @@ const SENSITIVE_KEYS = /^(cookies?|token|access_?token|refresh_?token|password|p
  * @param {string} url
  */
 const redactUrl = (url) => {
-  if (typeof url !== "string" || !url) return url;
+  if (typeof url !== 'string' || !url) return url;
   let parsed;
   try {
     parsed = new URL(url);
@@ -63,8 +84,8 @@ const redactUrl = (url) => {
   }
   // Also remove userinfo (https://user:pass@host).
   if (parsed.username || parsed.password) {
-    parsed.username = "";
-    parsed.password = "";
+    parsed.username = '';
+    parsed.password = '';
     touched = true;
   }
   return touched ? parsed.toString() : url;
@@ -76,7 +97,7 @@ const redactUrl = (url) => {
  * @param {Record<string,string>} headers
  */
 const redactHeaders = (headers) => {
-  if (!headers || typeof headers !== "object") return headers;
+  if (!headers || typeof headers !== 'object') return headers;
   const out = {};
   for (const [name, value] of Object.entries(headers)) {
     out[name] = SENSITIVE_HEADERS.has(String(name).toLowerCase()) ? REDACTED : value;
@@ -90,10 +111,10 @@ const redactHeaders = (headers) => {
  * @param {number} [depth]
  */
 const redact = (value, depth = 0) => {
-  if (depth > 6) return "[depth-limit]";
+  if (depth > 6) return '[depth-limit]';
   if (value === null || value === undefined) return value;
-  if (typeof value === "string") return redactUrl(value);
-  if (typeof value !== "object") return value;
+  if (typeof value === 'string') return redactUrl(value);
+  if (typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1));
   if (value instanceof Error) {
     return { name: value.name, code: value.code || null, message: redactUrl(value.message) };
@@ -106,7 +127,7 @@ const redact = (value, depth = 0) => {
       out[key] = Array.isArray(val) ? `${REDACTED} (${val.length})` : REDACTED;
       continue;
     }
-    if (String(key).toLowerCase() === "headers") {
+    if (String(key).toLowerCase() === 'headers') {
       out[key] = redactHeaders(val);
       continue;
     }
@@ -126,14 +147,14 @@ const formatEntry = (entry) => {
   if (entry.code) parts.push(`code=${entry.code}`);
   if (entry.ms !== undefined) parts.push(`${entry.ms}ms`);
   if (entry.message) parts.push(`- ${entry.message}`);
-  return parts.join(" ");
+  return parts.join(' ');
 };
 
 /**
  * @param {{ sink?: (line: string, entry: Object) => void, runId?: string, enabled?: boolean }} [options]
  */
 const createLogger = (options = {}) => {
-  const sink = typeof options.sink === "function" ? options.sink : null;
+  const sink = typeof options.sink === 'function' ? options.sink : null;
   const enabled = options.enabled !== false;
   const runId = options.runId || null;
   /** @type {Object[]} */
@@ -164,7 +185,7 @@ const createLogger = (options = {}) => {
     /** All entries collected so far (already sanitized). */
     entries: () => entries.slice(),
     /** Child logger with the same sink, e.g. per candidate. */
-    child: (childOptions = {}) => createLogger({ sink, enabled, runId, ...childOptions })
+    child: (childOptions = {}) => createLogger({ sink, enabled, runId, ...childOptions }),
   };
 };
 
@@ -181,5 +202,5 @@ module.exports = {
   redactHeaders,
   formatEntry,
   createLogger,
-  nullLogger
+  nullLogger,
 };

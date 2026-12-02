@@ -10,23 +10,23 @@
  *    5 playwright-sniffer only if enabled in the UI, last stage
  */
 
-const { ResolverRegistry } = require("../core/registry");
-const { ProviderResolver } = require("./ProviderResolver");
-const { DirectMediaProviderResolver } = require("./DirectMediaProviderResolver");
-const { YtDlpProviderResolver } = require("./YtDlpProviderResolver");
-const { PlaywrightProviderResolver } = require("./PlaywrightProviderResolver");
+const { ResolverRegistry } = require('../core/registry');
+const { ProviderResolver } = require('./ProviderResolver');
+const { DirectMediaProviderResolver } = require('./DirectMediaProviderResolver');
+const { YtDlpProviderResolver } = require('./YtDlpProviderResolver');
+const { PlaywrightProviderResolver } = require('./PlaywrightProviderResolver');
 
 /**
  * @param {{ extra?: Array, findStream?: Function }} [options]
  * @returns {ResolverRegistry}
  */
 const createProviderRegistry = (options = {}) => {
-  const registry = new ResolverRegistry({ kind: "ProviderResolver" });
+  const registry = new ResolverRegistry({ kind: 'ProviderResolver' });
   registry.registerAll([
     new DirectMediaProviderResolver(),
     ...(options.extra || []),
     new YtDlpProviderResolver(),
-    new PlaywrightProviderResolver({ findStream: options.findStream })
+    new PlaywrightProviderResolver({ findStream: options.findStream }),
   ]);
   return registry;
 };
@@ -36,5 +36,5 @@ module.exports = {
   ProviderResolver,
   DirectMediaProviderResolver,
   YtDlpProviderResolver,
-  PlaywrightProviderResolver
+  PlaywrightProviderResolver,
 };
