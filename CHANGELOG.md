@@ -4,6 +4,8 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-27
+
 ### Added
 
 - Optional duration display: elapsed and remaining time in the queue, total time in the history. Off by default.
@@ -57,5 +59,6 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 - First release: Windows installer with bundled yt-dlp, ffmpeg, deno and aria2c.
 
-[Unreleased]: https://github.com/linux-nw/Snatchy/compare/v1.1.0...main
+[Unreleased]: https://github.com/linux-nw/Snatchy/compare/v1.2.0...main
+[1.2.0]: https://github.com/linux-nw/Snatchy/releases/tag/v1.2.0
 [1.1.0]: https://github.com/linux-nw/Snatchy/releases/tag/v1.1.0
