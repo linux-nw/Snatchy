@@ -153,16 +153,21 @@ test('metadata fetch uses --print', () => {
     impersonate: true,
     cookiesBrowser: 'edge',
   });
-  assert.deepEqual(args.slice(0, 4), [
-    '--skip-download',
-    '--no-playlist',
-    '--print',
-    '%(thumbnail)s',
-  ]);
+  assert.ok(args.includes('--skip-download') && args.includes('--no-playlist'));
+  assert.equal(valueOf(args, '--print'), '%(thumbnail)s');
   assert.equal(valueOf(args, '--impersonate'), 'chrome');
   assert.equal(valueOf(args, '--cookies-from-browser'), 'edge');
   assert.equal(args[args.length - 1], basis.url);
   assert.equal(args[args.length - 2], '--');
+});
+
+test('yt-dlp always prints UTF-8, otherwise titles lose characters like "ß"', () => {
+  const lists = [
+    buildYtDlpArgs(basis),
+    buildSubtitleArgs({ ...basis, subLangs: 'de' }),
+    buildPrintArgs({ field: '%(title)s', url: basis.url }),
+  ];
+  for (const args of lists) assert.equal(valueOf(args, '--encoding'), 'utf-8');
 });
 
 test('inputs are limited to allowed values', () => {

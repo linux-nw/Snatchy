@@ -4,6 +4,10 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Titles with characters like "ß", umlauts, Japanese or emoji are shown correctly, and their files can be opened from the history.
+
 ## [1.2.0] - 2026-12-27
 
 ### Added

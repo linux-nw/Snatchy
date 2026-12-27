@@ -21,6 +21,9 @@ const ALLOWED_ENCODINGS = new Set([
   'cp850',
   'mac-roman',
 ]);
+// The bundled yt-dlp.exe ignores PYTHONIOENCODING and prints in the Windows code page,
+// which breaks characters like "ß" in titles and paths. Snatchy reads the output as UTF-8.
+const OUTPUT_ENCODING_ARGS = ['--encoding', 'utf-8'];
 const normalizeEncoding = (enc) => (ALLOWED_ENCODINGS.has(enc) ? enc : 'utf-8');
 
 // Browsers whose cookies yt-dlp can read via --cookies-from-browser.
@@ -90,6 +93,7 @@ const buildYtDlpArgs = ({
   fileName,
 }) => {
   const args = [
+    ...OUTPUT_ENCODING_ARGS,
     '--newline',
     '--no-colors',
     '--ignore-config',
@@ -230,6 +234,7 @@ const buildYtDlpArgs = ({
  */
 const buildSubtitleArgs = ({ url, subLangs, outputFolder, cookiesBrowser, impersonate }) => {
   const args = [
+    ...OUTPUT_ENCODING_ARGS,
     '--newline',
     '--no-colors',
     '--ignore-config',
@@ -260,7 +265,7 @@ const buildSubtitleArgs = ({ url, subLangs, outputFolder, cookiesBrowser, impers
  * @returns {string[]}
  */
 const buildPrintArgs = ({ field, url, cookiesBrowser, impersonate }) => {
-  const args = ['--skip-download', '--no-playlist', '--print', field];
+  const args = [...OUTPUT_ENCODING_ARGS, '--skip-download', '--no-playlist', '--print', field];
   if (impersonate) args.push('--impersonate', 'chrome');
   if (cookiesBrowser && cookiesBrowser !== 'none')
     args.push('--cookies-from-browser', cookiesBrowser);
