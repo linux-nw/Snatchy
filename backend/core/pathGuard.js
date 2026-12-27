@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Path validation for the IPC handlers file:open, file:delete and folder:open.
+ * Path validation for the IPC handlers file:open and folder:open.
  *
  * Only paths below the default download folder and below folders that
  * the user chose themselves in the system dialog are allowed (this

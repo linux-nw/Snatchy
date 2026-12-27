@@ -60,6 +60,11 @@ const SpeedPanel = ({ meter, lineMbit }) => {
         preserveAspectRatio="none"
         aria-hidden="true"
       >
+        {samples.length > 1 && (
+          <polygon
+            points={`${SPEED_SAMPLES - samples.length},31 ${points} ${SPEED_SAMPLES - 1},31`}
+          />
+        )}
         <polyline points={points} />
       </svg>
       <div className="speed-load">
@@ -88,7 +93,6 @@ const getSnatchyAPI = () => {
       cancelDownload: async () => ({ ok: true }),
       openFolder: async () => ({ ok: true }),
       openFile: async () => ({ ok: true }),
-      deleteFile: async () => ({ ok: true }),
       resolvePodcast: async () => ({ ok: false, error: 'Nur in Electron verfügbar.' }),
       onStarted: noopListen,
       onProgress: noopListen,
@@ -102,7 +106,7 @@ const getSnatchyAPI = () => {
 };
 
 const { Button, IconButton, Spinner } = window.VelaDesignSystem_f6c677 || {};
-const { Input, Switch, Select } = window.VelaDesignSystem_f6c677 || {};
+const { Switch, Select } = window.VelaDesignSystem_f6c677 || {};
 
 if (!window.VelaDesignSystem_f6c677) {
   console.warn('Vela Design System Bundle nicht geladen');
@@ -479,6 +483,112 @@ function IconGear() {
   );
 }
 
+// Confirm dialog: the button has to be held, the red fill shows the progress.
+function ConfirmRemove({ target, onCancel, onConfirm }) {
+  const [holding, setHolding] = React.useState(false);
+  React.useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+  React.useEffect(() => {
+    if (!holding) return;
+    const timer = setTimeout(onConfirm, 1100);
+    return () => clearTimeout(timer);
+  }, [holding]);
+  const isKey = (e) => e.key === ' ' || e.key === 'Enter';
+  return (
+    <div className="confirm-back" onClick={onCancel}>
+      <div className="confirm" role="alertdialog" onClick={(e) => e.stopPropagation()}>
+        <p className="confirm-title">
+          {target === 'all' ? 'Ganzen Verlauf leeren?' : 'Eintrag aus dem Verlauf entfernen?'}
+        </p>
+        {target !== 'all' && <p className="confirm-name">{target.filename}</p>}
+        <p className="confirm-text">Deine Dateien bleiben auf der Platte.</p>
+        <div className="confirm-actions">
+          <button className="confirm-cancel" onClick={onCancel} autoFocus>
+            Abbrechen
+          </button>
+          <button
+            className={`confirm-hold${holding ? ' holding' : ''}`}
+            onPointerDown={(e) => e.button === 0 && setHolding(true)}
+            onPointerUp={() => setHolding(false)}
+            onPointerLeave={() => setHolding(false)}
+            onKeyDown={(e) => isKey(e) && !e.repeat && setHolding(true)}
+            onKeyUp={(e) => isKey(e) && setHolding(false)}
+            onBlur={() => setHolding(false)}
+          >
+            <span>{target === 'all' ? 'Halten zum Leeren' : 'Halten zum Entfernen'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Halftone sign above the link field: shows the chosen format and turns into the
+// Snatchy mark as soon as a link is in. A shape says for a point (origin in the
+// middle) whether it is empty (0), format color (1) or chalk (2).
+const SIGN_W = 28;
+const SIGN_H = 19;
+const SIGN_BARS = [2.5, 5.5, 8.5, 4.5, 9.5, 6.5, 3.5];
+const SIGN_LINES = [24, 18, 24, 11];
+const SIGN_SHAPES = {
+  video: (x, y) => (x > -7 && Math.abs(y) < (9.5 - x) * 0.55 ? 1 : 0),
+  audio: (x, y) => ((x + 13) % 4 < 2 && Math.abs(y) < SIGN_BARS[Math.floor((x + 13) / 4)] ? 1 : 0),
+  transcript: (x, y) =>
+    (y + 8.5) % 5 < 2 && x > -12 && x + 12 < SIGN_LINES[Math.floor((y + 8.5) / 5)] ? 1 : 0,
+  podcast: (x, y) => {
+    const d = Math.hypot(x + 8.5, y - 8.5);
+    const arc = x > -8.5 && y < 8.5 && (Math.abs(d - 9.3) < 1.3 || Math.abs(d - 15.6) < 1.3);
+    return arc || Math.hypot(x + 6.2, y - 6.2) < 2.3 ? 1 : 0;
+  },
+  ready: (x, y) => {
+    if (y < -8.5 || Math.abs(x) > (8.5 - y) * 0.64) return 0;
+    const cut = y + 2.5 + x * 0.35;
+    return Math.abs(cut) < 0.8 ? 0 : cut < 0 ? 2 : 1;
+  },
+};
+// Dots on an edge are only partly covered and get smaller, which smooths the outline.
+const SIGN_DOTS = Object.fromEntries(
+  Object.entries(SIGN_SHAPES).map(([name, shape]) => [
+    name,
+    Array.from({ length: SIGN_W * SIGN_H }, (_, i) => {
+      const hits = Array.from({ length: 16 }, (_, k) =>
+        shape(
+          (i % SIGN_W) - SIGN_W / 2 + ((k % 4) + 0.5) / 4,
+          Math.floor(i / SIGN_W) - SIGN_H / 2 + (Math.floor(k / 4) + 0.5) / 4,
+        ),
+      ).filter(Boolean);
+      const size = Math.sqrt(hits.length / 16);
+      return { size: size < 0.4 ? 0 : size, chalk: hits[0] === 2 };
+    }),
+  ]),
+);
+const FormatSign = React.memo(({ shape }) => (
+  <div className="sign">
+    {SIGN_DOTS[shape].map((dot, i) => (
+      <i
+        key={i}
+        className={dot.chalk ? 'chalk' : undefined}
+        style={{ transform: `scale(${dot.size})`, transitionDelay: `${(i % SIGN_W) * 6}ms` }}
+      />
+    ))}
+  </div>
+));
+
+function Row({ title, hint, children }) {
+  return (
+    <div className="set-row">
+      <div className="set-text">
+        <span>{title}</span>
+        {hint && <small>{hint}</small>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function VelaApp() {
   const [url, setUrl] = useState('');
   const [format, setFormat] = useState('video');
@@ -498,7 +608,6 @@ function VelaApp() {
   const [copiedHistoryId, setCopiedHistoryId] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [launchKey, setLaunchKey] = useState(0);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [folder, setFolder] = useState('');
   const [autoStart, setAutoStart] = useState(true);
@@ -1059,23 +1168,23 @@ function VelaApp() {
     setDownloads((prev) => prev.filter((d) => d.status !== 'error'));
   };
 
-  // Remove a single history entry - this also deletes the associated file
-  // on disk (transcript .txt or video/audio file), not just the entry.
-  const removeHistoryEntry = (id) => {
-    const entry = history.find((h) => h.id === id);
-    const target = entry && (entry.transcriptPath || entry.filePath);
-    if (target) {
-      snatchy
-        .deleteFile(target)
-        .catch((err) => console.error('Datei konnte nicht gelöscht werden:', err));
-    }
-    setHistory((prev) => prev.filter((h) => h.id !== id));
-    if (expandedHistoryId === id) setExpandedHistoryId(null);
-  };
+  // Removing only forgets the history entry. Files on disk are never touched.
+  const [removeTarget, setRemoveTarget] = useState(null); // entry | 'all' | null
+  const [toast, setToast] = useState('');
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(''), 2400);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
-  const clearHistory = () => {
-    setHistory([]);
+  const removeHistoryEntry = (id) => setRemoveTarget(history.find((h) => h.id === id));
+  const clearHistory = () => setRemoveTarget('all');
+  const confirmRemove = () => {
+    const all = removeTarget === 'all';
+    setHistory((prev) => (all ? [] : prev.filter((h) => h.id !== removeTarget.id)));
     setExpandedHistoryId(null);
+    setRemoveTarget(null);
+    setToast(all ? 'Verlauf geleert' : 'Aus dem Verlauf entfernt');
   };
 
   const copyTranscript = (id, text) => {
@@ -1327,53 +1436,26 @@ function VelaApp() {
     };
     return (
       <div className="command">
-        {/* Idle areas stay in the DOM and collapse smoothly via CSS (.collapse)
-          instead of disappearing abruptly on the first download. */}
-        <div className="collapse" inert={idle ? undefined : ''}>
-          <div className="collapse-inner">
-            <div className="idle-head">
-              <img
-                className="idle-mark"
-                src="../assets/icons/icon-512.png"
-                alt=""
-                width="48"
-                height="48"
-                draggable="false"
-              />
-              <p className="idle-title">Was soll geladen werden?</p>
-              <p className="idle-sub">
-                Link einfügen und herunterladen. Mehrere Links gehen auch, einer pro Zeile.
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="url-row">
-          {UrlBar({
-            value: url,
-            onChange: setUrl,
-            onPaste: (text) => setUrl(text),
-            onSubmit: addDownload,
-            placeholder:
-              format === 'podcast'
-                ? 'Podcast-RSS-Feed-Link einfügen...'
-                : 'Video- oder Playlist-URL einfügen …',
-          })}
-          <Button
-            variant={url.trim() ? 'primary' : 'neutral'}
-            disabled={!url.trim()}
-            onClick={launch}
-            className={`snatch-cta${url.trim() ? ' ready' : ''}`}
-          >
-            <span key={launchKey} className={`cta-ico${launchKey > 0 ? ' fire' : ''}`}>
-              <IconDownload />
-            </span>
-            {format === 'podcast'
-              ? 'Folgen auswählen'
-              : autoStart
-                ? 'Herunterladen'
-                : 'Zur Warteschlange'}
-          </Button>
-        </div>
+        {/* One bar: paste while empty, download once a link is in. */}
+        {UrlBar({
+          value: url,
+          onChange: setUrl,
+          onPaste: (text) => setUrl(text),
+          onSubmit: launch,
+          placeholder: format === 'podcast' ? 'Podcast-Feed einfügen …' : 'Link einfügen …',
+          action: url.trim() ? (
+            <Button variant="primary" onClick={launch} className="snatch-cta">
+              <span key={launchKey} className={`cta-ico${launchKey > 0 ? ' fire' : ''}`}>
+                <IconDownload />
+              </span>
+              {format === 'podcast'
+                ? 'Folgen auswählen'
+                : autoStart
+                  ? 'Herunterladen'
+                  : 'Zur Warteschlange'}
+            </Button>
+          ) : null,
+        })}
         <div className="opts-row">
           {FormatToggle({
             value: format,
@@ -1390,12 +1472,16 @@ function VelaApp() {
             </div>
           )}
           <div className="opts-spacer" />
-          {platform && (
-            <div className="platform-badge">
-              {platform.label} erkannt
-              {platform.note && <span className="platform-badge-note"> · {platform.note}</span>}
-            </div>
-          )}
+          {platform && platform.note && <div className="platform-badge">{platform.note}</div>}
+          <div className="dest">
+            <button className="dest-btn" onClick={chooseFolder} title={`${folder} – ändern`}>
+              <IconFolder />
+              <span>{(folder || 'Downloads').split(/[\\/]/).filter(Boolean).pop()}</span>
+            </button>
+            <button className="dest-btn" onClick={openFolder}>
+              Öffnen
+            </button>
+          </div>
         </div>
         {looksLikePlaylist(url) && (
           <div className="pl-anim">
@@ -1404,20 +1490,6 @@ function VelaApp() {
         )}
         <div className="collapse" inert={idle ? undefined : ''}>
           <div className="collapse-inner">
-            <div className="idle-foot">
-              <div className="queue-empty-dest">
-                <IconFolder />
-                <span className="queue-empty-path" title={folder}>
-                  {folder || 'Downloads'}
-                </span>
-                <button className="queue-empty-btn" onClick={openFolder}>
-                  Öffnen
-                </button>
-                <button className="queue-empty-btn" onClick={chooseFolder}>
-                  Ändern
-                </button>
-              </div>
-            </div>
             {history.length > 0 && (
               <div className="idle-history">
                 <div className="dl-header">
@@ -1455,8 +1527,10 @@ function VelaApp() {
   // input slides up and the list opens below it.
   const DownloadsTab = () => (
     <div className={`layout${downloads.length === 0 ? ' is-idle' : ''}`}>
-      <main className={`workspace${downloads.length === 0 ? ' is-idle' : ''}`}>
-        <div className="ws-spacer ws-top" aria-hidden="true" />
+      <main className={`workspace${downloads.length === 0 ? ' is-idle' : ''}`} data-format={format}>
+        <div className="ws-spacer ws-top" aria-hidden="true">
+          <FormatSign shape={url.trim() ? 'ready' : format} />
+        </div>
         {InputCard()}
         {(!deps.ytDlpAvailable || !deps.ffmpegAvailable) && (
           <div className="dep-warning">
@@ -1519,214 +1593,125 @@ function VelaApp() {
     </div>
   );
 
-  function SettingsCard({ label, hint, children }) {
-    return (
-      <div className="settings-card">
-        {label && <span className="settings-lbl">{label}</span>}
-        {children}
-        {hint && <div className="settings-hint">{hint}</div>}
-      </div>
-    );
-  }
-
-  // Settings: "Standard" always visible, "Advanced" (backend-related options
-  // such as Whisper model) collapsible. Two independent columns each (no
-  // grid rows), so that cards of different heights (with/without hint text)
-  // do not leave gaps next to the neighboring column.
+  // Settings: one list, grouped by topic. Label on the left, control on the right.
   const SettingsTab = () => (
     <div className="settings">
-      <div className="settings-group">
-        <span className="settings-group-title">Standard</span>
-        {SettingsCard({
-          label: 'Download-Ort',
-          hint: folder,
-          children: (
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <Input value={folder} onChange={setFolder} style={{ flex: 1, minWidth: '200px' }} />
-              <Button variant="neutral" onClick={chooseFolder}>
-                Durchsuchen
-              </Button>
-            </div>
-          ),
-        })}
-        <div className="settings-cols">
-          <div className="settings-col">
-            {SettingsCard({
-              children: (
-                <Switch
-                  checked={autoStart}
-                  onChange={setAutoStart}
-                  label="Direkt nach Hinzufügen starten"
-                />
-              ),
-            })}
-            {SettingsCard({
-              children: (
-                <Switch
-                  checked={openAfter}
-                  onChange={setOpenAfter}
-                  label="Ordner nach Abschluss öffnen"
-                />
-              ),
-            })}
-            {SettingsCard({
-              hint: 'Öffnet die heruntergeladene Datei direkt mit der Standard-App.',
-              children: (
-                <Switch
-                  checked={openFileAfter}
-                  onChange={setOpenFileAfter}
-                  label="Datei nach Abschluss öffnen"
-                />
-              ),
-            })}
-            {SettingsCard({
-              label: 'Cover-Bild',
-              hint: 'Bettet das Video-Thumbnail als Cover-Art ein – bei Video (MP4) und Audio inkl. Podcast-Folgen (MP3). Bei Transkripten (TXT) nur als Vorschau im Verlauf, da reiner Text.',
-              children: (
-                <Select
-                  value={coverArt}
-                  onChange={setCoverArt}
-                  options={[
-                    { value: 'default', label: 'Standard (kein Cover)' },
-                    { value: 'thumbnail', label: 'Automatisch: Video-Thumbnail als Cover' },
-                  ]}
-                />
-              ),
-            })}
+      <section className="set-group">
+        <h3>Downloads</h3>
+        <div className="set-row">
+          <div className="set-text">
+            <span>Speicherort</span>
+            <small title={folder}>{folder}</small>
           </div>
-          <div className="settings-col">
-            {SettingsCard({
-              children: (
-                <Switch
-                  checked={notifications}
-                  onChange={setNotifications}
-                  label="Benachrichtigung bei Fertigstellung"
-                />
-              ),
-            })}
-            {SettingsCard({
-              hint: 'Zeigt Gesamttempo und Auslastung über der Warteschlange. Bleibt lokal, es wird nichts gesendet.',
-              children: (
-                <>
-                  <Switch
-                    checked={showSpeed}
-                    onChange={setShowSpeed}
-                    label="Geschwindigkeit anzeigen"
-                  />
-                  {showSpeed && (
-                    <label className="speed-line">
-                      <span>Deine Leitung in Mbit/s (leer = Vergleich mit Höchstwert)</span>
-                      <Input
-                        value={lineMbit}
-                        onChange={(v) => setLineMbit(String(v).replace(/\D/g, '').slice(0, 5))}
-                        placeholder="z. B. 250"
-                      />
-                    </label>
-                  )}
-                </>
-              ),
-            })}
-            {SettingsCard({
-              label: 'Dateinamen-Kodierung',
-              hint: 'UTF-8 wird empfohlen und funktioniert praktisch überall.',
-              children: (
-                <Select
-                  value={encoding}
-                  onChange={setEncoding}
-                  options={[
-                    { value: 'utf-8', label: 'UTF-8 (empfohlen)' },
-                    { value: 'cp1252', label: 'ANSI / Windows-1252' },
-                    { value: 'system', label: 'System-Standard' },
-                  ]}
-                />
-              ),
-            })}
-            {SettingsCard({
-              label: 'Transkript-Sprache',
-              hint: 'Wird normalerweise automatisch erkannt.',
-              children: (
-                <Select value={transcriptLang} onChange={setTranscriptLang} options={langOptions} />
-              ),
-            })}
-          </div>
+          <button className="set-btn" onClick={chooseFolder}>
+            Ändern
+          </button>
         </div>
-      </div>
-
-      <div className="settings-group">
-        <button
-          className={`settings-advanced-toggle${showAdvanced ? ' open' : ''}`}
-          onClick={() => setShowAdvanced((v) => !v)}
-          aria-expanded={showAdvanced}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-          Advanced
-        </button>
-        {showAdvanced && (
-          <div className="settings-cols">
-            <div className="settings-col">
-              {SettingsCard({
-                label: 'Browser-Cookies',
-                hint: 'Nötig bei Login/Altersschranken. Browser muss geschlossen sein.',
-                children: (
-                  <Select
-                    value={cookiesBrowser}
-                    onChange={setCookiesBrowser}
-                    options={[
-                      { value: 'none', label: 'Keine' },
-                      { value: 'chrome', label: 'Chrome' },
-                      { value: 'firefox', label: 'Firefox' },
-                      { value: 'edge', label: 'Edge' },
-                      { value: 'brave', label: 'Brave' },
-                      { value: 'opera', label: 'Opera' },
-                      { value: 'vivaldi', label: 'Vivaldi' },
-                      { value: 'chromium', label: 'Chromium' },
-                      { value: 'whale', label: 'Whale' },
-                    ]}
-                  />
-                ),
-              })}
-              {SettingsCard({
-                children: (
-                  <Switch
-                    checked={playwrightFallback}
-                    onChange={setPlaywrightFallback}
-                    label="Fallback für schwierige Seiten (experimentell)"
-                  />
-                ),
-                hint: 'Hilft bei Seiten, die sonst nicht funktionieren, ist aber langsamer.',
-              })}
-            </div>
-            <div className="settings-col">
-              {SettingsCard({
-                label: 'Whisper-Modell',
-                hint: 'Größere Modelle sind genauer, aber deutlich langsamer.',
-                children: (
-                  <Select
-                    value={whisperModel}
-                    onChange={setWhisperModel}
-                    options={[
-                      { value: 'tiny', label: 'tiny – sehr schnell, ungenau' },
-                      { value: 'base', label: 'base – schnell (empfohlen)' },
-                      { value: 'small', label: 'small – genauer, langsamer' },
-                      { value: 'medium', label: 'medium – sehr genau, langsam' },
-                      { value: 'large', label: 'large – beste Qualität, sehr langsam' },
-                    ]}
-                  />
-                ),
-              })}
-            </div>
-          </div>
+        <Row title="Sofort starten">
+          <Switch checked={autoStart} onChange={setAutoStart} label="Sofort starten" />
+        </Row>
+        <Row title="Danach Ordner öffnen">
+          <Switch checked={openAfter} onChange={setOpenAfter} label="Danach Ordner öffnen" />
+        </Row>
+        <Row title="Danach Datei öffnen">
+          <Switch checked={openFileAfter} onChange={setOpenFileAfter} label="Danach Datei öffnen" />
+        </Row>
+        <Row title="Benachrichtigung">
+          <Switch checked={notifications} onChange={setNotifications} label="Benachrichtigung" />
+        </Row>
+      </section>
+      <section className="set-group">
+        <h3>Tempo</h3>
+        <Row title="Tempo anzeigen" hint="Graph über der Warteschlange, bleibt lokal">
+          <Switch checked={showSpeed} onChange={setShowSpeed} label="Tempo anzeigen" />
+        </Row>
+        {showSpeed && (
+          <Row title="Deine Leitung" hint="Leer: Vergleich mit dem Höchstwert">
+            <span className="set-unit">
+              <input
+                value={lineMbit}
+                inputMode="numeric"
+                placeholder="250"
+                aria-label="Leitung in Mbit/s"
+                onChange={(e) => setLineMbit(e.target.value.replace(/\D/g, '').slice(0, 5))}
+              />
+              Mbit/s
+            </span>
+          </Row>
         )}
-      </div>
+      </section>
+      <section className="set-group">
+        <h3>Dateien</h3>
+        <Row title="Cover-Bild">
+          <Select
+            value={coverArt}
+            onChange={setCoverArt}
+            options={[
+              { value: 'default', label: 'Keins' },
+              { value: 'thumbnail', label: 'Video-Thumbnail' },
+            ]}
+          />
+        </Row>
+        <Row title="Dateinamen">
+          <Select
+            value={encoding}
+            onChange={setEncoding}
+            options={[
+              { value: 'utf-8', label: 'UTF-8' },
+              { value: 'cp1252', label: 'Windows-1252' },
+              { value: 'system', label: 'System' },
+            ]}
+          />
+        </Row>
+      </section>
+      <section className="set-group">
+        <h3>Transkript</h3>
+        <Row title="Sprache">
+          <Select value={transcriptLang} onChange={setTranscriptLang} options={langOptions} />
+        </Row>
+        <Row title="Whisper-Modell" hint="Größer heißt genauer und langsamer">
+          <Select
+            value={whisperModel}
+            onChange={setWhisperModel}
+            options={[
+              { value: 'tiny', label: 'tiny, sehr schnell' },
+              { value: 'base', label: 'base, empfohlen' },
+              { value: 'small', label: 'small, genauer' },
+              { value: 'medium', label: 'medium, langsam' },
+              { value: 'large', label: 'large, sehr langsam' },
+            ]}
+          />
+        </Row>
+      </section>
+      <section className="set-group">
+        <h3>Für Problemfälle</h3>
+        <Row title="Browser-Cookies" hint="Bei Login oder Altersschranke, Browser vorher schließen">
+          <Select
+            value={cookiesBrowser}
+            onChange={setCookiesBrowser}
+            options={[
+              { value: 'none', label: 'Keine' },
+              ...[
+                'Chrome',
+                'Firefox',
+                'Edge',
+                'Brave',
+                'Opera',
+                'Vivaldi',
+                'Chromium',
+                'Whale',
+              ].map((name) => ({ value: name.toLowerCase(), label: name })),
+            ]}
+          />
+        </Row>
+        <Row title="Fallback für schwierige Seiten" hint="Experimentell und langsamer">
+          <Switch
+            checked={playwrightFallback}
+            onChange={setPlaywrightFallback}
+            label="Fallback für schwierige Seiten"
+          />
+        </Row>
+      </section>
     </div>
   );
 
@@ -1906,7 +1891,7 @@ function VelaApp() {
             <path d="m22 8-6 4 6 4V8z" />
             <rect width="14" height="12" x="2" y="6" rx="2" />
           </svg>
-          Video <span className="vft-tag">MP4</span>
+          Video
         </button>
         <button
           ref={(el) => {
@@ -1929,7 +1914,7 @@ function VelaApp() {
             <circle cx="6" cy="18" r="3" />
             <circle cx="18" cy="16" r="3" />
           </svg>
-          Audio <span className="vft-tag">MP3</span>
+          Audio
         </button>
         <button
           ref={(el) => {
@@ -1953,7 +1938,7 @@ function VelaApp() {
             <line x1="8" y1="13" x2="16" y2="13" />
             <line x1="8" y1="17" x2="16" y2="17" />
           </svg>
-          Transkript <span className="vft-tag">TXT</span>
+          Transkript
         </button>
         <button
           ref={(el) => {
@@ -2062,11 +2047,11 @@ function VelaApp() {
     );
   }
 
-  function UrlBar({ value, onChange, onPaste, onSubmit, placeholder }) {
+  function UrlBar({ value, onChange, onPaste, onSubmit, placeholder, action }) {
     const filled = value && value.length > 0;
     const handlePaste = async (e) => {
       // Move focus to the text field, otherwise Enter would press the paste button again.
-      const field = e.currentTarget.parentElement.querySelector('.vurl-inp');
+      const field = e.currentTarget.closest('.vurl').querySelector('.vurl-inp');
       if (field) field.focus();
       try {
         const text = await navigator.clipboard.readText();
@@ -2079,7 +2064,7 @@ function VelaApp() {
     // A click anywhere in the field (except the paste button) should focus the text field,
     // not just a click directly on the narrow <input> area.
     const focusInput = (e) => {
-      if (e.target.closest('.vurl-paste')) return;
+      if (e.target.closest('button')) return;
       if (e.target.classList.contains('vurl-inp')) return; // do not disturb native click positioning
       e.preventDefault();
       const input = e.currentTarget.querySelector('.vurl-inp');
@@ -2112,20 +2097,22 @@ function VelaApp() {
             </svg>
           </button>
         )}
-        <button className="vurl-paste" onClick={handlePaste}>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect width="8" height="4" x="8" y="2" rx="1" />
-            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-          </svg>
-          Paste
-        </button>
+        {action || (
+          <button className="vurl-paste" onClick={handlePaste}>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect width="8" height="4" x="8" y="2" rx="1" />
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+            </svg>
+            Einfügen
+          </button>
+        )}
       </div>
     );
   }
@@ -2179,19 +2166,34 @@ function VelaApp() {
       {showSettings && (
         <div className="settings-overlay" onClick={() => setShowSettings(false)}>
           <div className="settings-overlay-content" onClick={(e) => e.stopPropagation()}>
-            <IconButton
-              aria-label="Schließen"
-              className="settings-close"
-              onClick={() => setShowSettings(false)}
-            >
-              <IconClose />
-            </IconButton>
-            <span className={`settings-saved${settingsSaved ? ' show' : ''}`}>Gespeichert</span>
+            <header className="set-head">
+              <h2>Einstellungen</h2>
+              <span className={`settings-saved${settingsSaved ? ' show' : ''}`}>Gespeichert</span>
+              <IconButton aria-label="Schließen" onClick={() => setShowSettings(false)}>
+                <IconClose />
+              </IconButton>
+            </header>
             {SettingsTab()}
           </div>
         </div>
       )}
       {podcastPicker && PodcastPickerModal()}
+      {removeTarget && (
+        <ConfirmRemove
+          target={removeTarget}
+          onCancel={() => setRemoveTarget(null)}
+          onConfirm={confirmRemove}
+        />
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="7 12.5 10.5 16 17 9" />
+          </svg>
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

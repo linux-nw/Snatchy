@@ -404,7 +404,7 @@ const getDependencyStatus = async () => {
 };
 
 // Determine the target file from a yt-dlp log line (full path resolved by --paths)
-// - for the "Delete" button in the history so that the right file is removed.
+// - used to open the finished file from the history and the notification.
 const parseDestinationFromLine = (line) => {
   let match = line.match(/Merging formats into "(.+?)"/);
   if (!match) match = line.match(/Destination:\s*(.+)$/);
@@ -442,7 +442,7 @@ const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
 
     // Remember the last real yt-dlp error line to show it instead of "Code N".
     let lastErrorLine = '';
-    // Remember the last detected target file for the "Delete" button in the history.
+    // Remember the last detected target file so that the finished file can be opened.
     let lastDestination = null;
 
     const handleOutput = (data) => {
@@ -1116,26 +1116,6 @@ ipcMain.handle('file:open', async (event, filePath) => {
   if (!datei.ok) return datei;
   const error = await shell.openPath(datei.path);
   return error ? { ok: false, error } : { ok: true };
-});
-
-// Delete a file (removing a history entry should also delete the real file).
-// fs.unlink only works on files, never on directories.
-ipcMain.handle('file:delete', async (event, filePath) => {
-  if (!fromApp(event)) return NOT_ALLOWED;
-  if (!filePath || typeof filePath !== 'string') {
-    return { ok: false, error: 'Kein Dateipfad angegeben.' };
-  }
-  // Only media/text files within released folders, no symlinks.
-  const datei = getFolderPolicy().checkFile(filePath);
-  if (datei.missing) return { ok: true }; // already deleted
-  if (!datei.ok) return datei;
-  try {
-    await fs.promises.unlink(datei.path);
-    return { ok: true };
-  } catch (err) {
-    if (err.code === 'ENOENT') return { ok: true }; // already deleted
-    return { ok: false, error: err.message };
-  }
 });
 
 ipcMain.on('window:minimize', () => {

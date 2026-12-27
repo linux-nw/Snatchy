@@ -20,7 +20,6 @@ contextBridge.exposeInMainWorld('snatchy', {
   cancelDownload: (id) => ipcRenderer.invoke('download:cancel', id),
   openFolder: (folderPath) => ipcRenderer.invoke('folder:open', folderPath),
   openFile: (filePath) => ipcRenderer.invoke('file:open', filePath),
-  deleteFile: (filePath) => ipcRenderer.invoke('file:delete', filePath),
   resolvePodcast: (url) => ipcRenderer.invoke('podcast:resolve', url),
   onStarted: (callback) => listen('download:started', callback),
   onProgress: (callback) => listen('download:progress', callback),
