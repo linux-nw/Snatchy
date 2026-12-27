@@ -82,4 +82,14 @@ const isFinishingLine = (line) =>
     line,
   );
 
-module.exports = { parseBytes, formatBytes, parseEta, parseProgressLine, isFinishingLine };
+// Status line of ffmpeg. yt-dlp hands live streams to it; there is no percentage.
+const isRecordingLine = (line) => /^(frame=|size=).*\btime=/.test(line.trim());
+
+module.exports = {
+  parseBytes,
+  formatBytes,
+  parseEta,
+  parseProgressLine,
+  isFinishingLine,
+  isRecordingLine,
+};

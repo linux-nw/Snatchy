@@ -7,7 +7,8 @@
  */
 
 const { runDownloadCascade, buildFailureMessage } = require('./YtDlpDownloader');
-const { parseProgressLine, isFinishingLine } = require('./progress');
+const { parseProgressLine, isFinishingLine, isRecordingLine } = require('./progress');
+const { safeName, episodeFileNames } = require('./fileNames');
 const ytDlpArgs = require('./ytDlpArgs');
 
 module.exports = {
@@ -15,5 +16,8 @@ module.exports = {
   buildFailureMessage,
   parseProgressLine,
   isFinishingLine,
+  isRecordingLine,
+  safeName,
+  episodeFileNames,
   ...ytDlpArgs,
 };

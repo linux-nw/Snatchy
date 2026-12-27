@@ -72,6 +72,7 @@ test('several provider references from one page', async () => {
   assert.equal(media[0].duration, 3723);
   assert.equal(media[0].thumbnail, 'https://cdn.example.com/cover.jpg');
   assert.equal(media[0].meta.pubDate, 'Tue, 05 Aug 2025 06:00:00 +0000');
+  assert.equal(media[0].meta.feedTitle, 'Beispiel-Podcast');
   assert.equal(media[1].duration, 95);
   // SiteResolvers do not deliver a finished media URL yet.
   assert.equal(media[0].mediaUrl, undefined);

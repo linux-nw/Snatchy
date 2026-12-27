@@ -139,7 +139,9 @@ class PodcastFeedSiteResolver extends SiteResolver {
       );
     }
 
-    const channelImage = extractImage(xml.split(/<item\b/i)[0] || '');
+    const channel = xml.split(/<item\b/i)[0] || '';
+    const channelImage = extractImage(channel);
+    const feedTitle = extractTag(channel, 'title');
     const episodes = [];
     for (const block of itemBlocks) {
       if (episodes.length >= this.maxEpisodes) break;
@@ -154,7 +156,7 @@ class PodcastFeedSiteResolver extends SiteResolver {
         thumbnail: extractImage(block) || channelImage || undefined,
         duration: parseDuration(extractTag(block, 'itunes:duration')),
         provider: 'podcast-rss',
-        meta: { pubDate: extractTag(block, 'pubDate') },
+        meta: { pubDate: extractTag(block, 'pubDate'), feedTitle },
       });
     }
 

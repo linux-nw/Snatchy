@@ -68,6 +68,9 @@ const isDirectVideoLink = (url) => {
 /**
  * Preparation for the yt-dlp download.
  * @param {Object} options
+ *   scan: only print the metadata as JSON, playlists as a plain list of entries.
+ *   fileName: name without extension instead of the title found by yt-dlp.
+ *   infoFile: JSON of an earlier scan, saves yt-dlp from extracting the page again.
  * @returns {string[]}
  */
 const buildYtDlpArgs = ({
@@ -81,6 +84,10 @@ const buildYtDlpArgs = ({
   impersonate,
   embedCoverArt,
   aria2Path,
+  extraArgs = [],
+  infoFile,
+  scan,
+  fileName,
 }) => {
   const args = [
     '--newline',
@@ -108,7 +115,8 @@ const buildYtDlpArgs = ({
     '--paths',
     outputFolder,
     '--output',
-    '%(title).180B.%(ext)s',
+    // A given name is no template, its percent signs stay as they are.
+    fileName ? `${fileName.replace(/%/g, '%%')}.%(ext)s` : '%(title).180B.%(ext)s',
     '--progress-template',
     'download:%(progress._percent_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress._speed_str)s|%(progress._eta_str)s',
   ];
@@ -145,6 +153,9 @@ const buildYtDlpArgs = ({
       formatString = `bestvideo*[height<=${quality}]+bestaudio/best[height<=${quality}]/bestvideo*+bestaudio/best`;
     }
     args.push('--format', formatString, '--merge-output-format', 'mp4');
+    // Subtitles of a running live stream are its chat, which never ends and
+    // keeps the video from starting.
+    args.push('--compat-options', 'no-live-chat');
     // --embed-chapters embeds chapter marks where the site provides them
     // (e.g. YouTube chapters, Twitch VOD markers), no-op otherwise, costs nothing.
     if (!isDirectVideoLink(url)) {
@@ -204,8 +215,11 @@ const buildYtDlpArgs = ({
   if (cookiesBrowser && cookiesBrowser !== 'none') {
     args.push('--cookies-from-browser', cookiesBrowser);
   }
+  args.push(...extraArgs);
 
-  args.push('--', url); // "--": the URL is never read as an option
+  if (scan) args.push('--flat-playlist', '--dump-single-json');
+  if (infoFile) args.push('--load-info-json', infoFile);
+  else args.push('--', url); // "--": the URL is never read as an option
   return args;
 };
 

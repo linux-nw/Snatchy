@@ -20,6 +20,9 @@ const {
   buildFailureMessage,
   parseProgressLine,
   isFinishingLine,
+  isRecordingLine,
+  safeName,
+  episodeFileNames,
   buildYtDlpArgs,
   buildSubtitleArgs,
   buildPrintArgs,
@@ -80,6 +83,10 @@ let mainWindow;
 // Running downloads by queue entry id. Each job has its own process, abort
 // controller and cancel flag, so cancelling one leaves the others alone.
 const jobs = new Map();
+// Scans that ran ahead, by queue entry id: { job, promise }. See prepareDownload.
+const scans = new Map();
+const SCAN_DIR = path.join(app.getPath('temp'), `snatchy-scan-${process.pid}`);
+app.on('will-quit', () => fs.rmSync(SCAN_DIR, { recursive: true, force: true }));
 
 // Registries are built once; new sites/hosts are added via
 // backend/sites or backend/providers, not via special cases here.
@@ -140,6 +147,10 @@ const createWindow = () => {
     },
   });
 
+  // Also fires for snapping and double clicks on the title bar, not just our button.
+  mainWindow.on('maximize', () => sendToRenderer('window:maximized', true));
+  mainWindow.on('unmaximize', () => sendToRenderer('window:maximized', false));
+
   // Secure navigation: the window only shows the local app page. Foreign
   // navigation is blocked, external http(s) links open in the system browser.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -163,13 +174,16 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') {
     app.setAppUserModelId('com.snatchy.downloader');
   }
-  // Permissions: only notifications (download finished) are allowed.
-  const allowNotificationsOnly = (_contents, permission, callback) =>
-    callback(permission === 'notifications');
-  session.defaultSession.setPermissionRequestHandler(allowNotificationsOnly);
-  session.defaultSession.setPermissionCheckHandler(
-    (_contents, permission) => permission === 'notifications',
+  // Permissions: only notifications (download finished) and reading the clipboard
+  // (paste button), and only for the app page itself.
+  const isAllowed = (contents, permission) =>
+    ['notifications', 'clipboard-read'].includes(permission) &&
+    !!contents &&
+    isAppUrl(contents.getURL());
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) =>
+    callback(isAllowed(contents, permission)),
   );
+  session.defaultSession.setPermissionCheckHandler(isAllowed);
 
   createWindow();
 
@@ -416,8 +430,11 @@ const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
   new Promise((resolve, reject) => {
     const args = [
       ...candidate.argsPrefix,
-      ...buildYtDlpArgs({ ...options, impersonate: runOpts.impersonate }),
-      ...(runOpts.extraArgs || []),
+      ...buildYtDlpArgs({
+        ...options,
+        impersonate: runOpts.impersonate,
+        extraArgs: runOpts.extraArgs,
+      }),
     ];
     // Encoding: force UTF-8 by default so that umlauts (ü, ä, ö ...) and
     // other Unicode characters in the file name do not turn into "?". Python otherwise
@@ -444,6 +461,10 @@ const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
     let lastErrorLine = '';
     // Remember the last detected target file so that the finished file can be opened.
     let lastDestination = null;
+    // Playlist: current entry, their number, and the entries that had an error.
+    let item = 0;
+    let itemCount = 0;
+    const failedItems = new Set();
 
     const handleOutput = (data) => {
       const lines = data.split(/[\r\n]+/).filter(Boolean);
@@ -451,12 +472,17 @@ const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
         const progress = parseProgressLine(line);
         if (progress) {
           job.send('download:progress', progress);
+        } else if (isRecordingLine(line)) {
+          job.send('download:recording');
         } else {
           if (
             /^ERROR:|^\s*ERROR:|Unsupported URL|is not available|Unable to|HTTP Error/i.test(line)
           ) {
             lastErrorLine = line.replace(/^ERROR:\s*/i, '').trim();
           }
+          const position = line.match(/^\[download\] Downloading item (\d+) of (\d+)/);
+          if (position) [item, itemCount] = position.slice(1).map(Number);
+          if (item && /^ERROR:/.test(line)) failedItems.add(item);
           const dest = parseDestinationFromLine(line);
           if (dest) lastDestination = dest;
           if (isFinishingLine(line)) job.send('download:finishing');
@@ -482,7 +508,17 @@ const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
 
     child.on('close', (code) => {
       job.child = null;
-      if (code === 0) {
+      // A playlist that ran to its end is done, even if single entries are private
+      // or deleted. yt-dlp reports an error code for these.
+      const playlistDone =
+        options.playlistMode === 'playlist-items' &&
+        !job.cancelled &&
+        itemCount > 0 &&
+        item === itemCount &&
+        failedItems.size > 0 &&
+        failedItems.size < itemCount;
+      if (code === 0 || playlistDone) {
+        job.failedCount = failedItems.size;
         resolve(lastDestination);
         return;
       }
@@ -524,11 +560,12 @@ const getThumbnailUrl = (candidate, url, cookiesBrowser, impersonate) =>
 
 // Sends "download:completed" - for MP3/MP4 with the cover image setting enabled,
 // also fetches the thumbnail URL for display in the history (best effort).
-const sendDownloadCompleted = async (job, normalized, filePath, candidate, deps) => {
+const sendDownloadCompleted = async (job, normalized, filePath, candidate, deps, playlist) => {
   let thumbnailUrl = null;
   if (
     (normalized.format === 'mp3' || normalized.format === 'mp4') &&
     normalized.embedCoverArt &&
+    !playlist &&
     candidate
   ) {
     thumbnailUrl = await getThumbnailUrl(
@@ -538,7 +575,16 @@ const sendDownloadCompleted = async (job, normalized, filePath, candidate, deps)
       deps && deps.impersonateAvailable,
     );
   }
-  job.send('download:completed', { outputFolder: normalized.outputFolder, filePath, thumbnailUrl });
+  job.send('download:completed', {
+    outputFolder: normalized.outputFolder,
+    filePath,
+    thumbnailUrl,
+    playlist: playlist && {
+      combined: normalized.playlistMode === 'playlist-combined',
+      count: playlist.count,
+      failed: job.failedCount || 0,
+    },
+  });
 };
 
 // openai-whisper provides NO `python -m whisper` (no __main__), but the
@@ -901,6 +947,7 @@ ipcMain.handle('app:get-state', async () => {
   return {
     defaultDownloadFolder: getDefaultDownloadFolder(),
     platform: process.platform,
+    maximized: !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized(),
     ...deps,
   };
 });
@@ -943,10 +990,43 @@ ipcMain.handle('download:start', async (event, options) => {
     return await runJob(job, options);
   } finally {
     if (jobs.get(job.id) === job) jobs.delete(job.id);
+    dropScan(job.id);
   }
 });
 
-const runJob = async (job, options) => {
+const dropScan = (id) => {
+  const scan = scans.get(id);
+  if (!scan) return;
+  scans.delete(id);
+  cancelJob(scan.job);
+  scan.promise.then(removeInfoFile, () => {});
+};
+const removeInfoFile = (prepared) => {
+  if (prepared && prepared.infoFile) fs.rmSync(prepared.infoFile, { force: true });
+};
+
+// Scans a waiting entry ahead. The result stays here until download:start needs it.
+ipcMain.handle('download:scan', async (event, options) => {
+  if (!fromApp(event)) return NOT_ALLOWED;
+  options = options || {};
+  if (options.id === undefined || jobs.has(options.id) || scans.has(options.id)) {
+    return { ok: false };
+  }
+  const { normalized, error } = normalizeOptions(options);
+  if (error || normalized.format === 'transcript') return { ok: false };
+  const job = createJob(options.id);
+  const promise = prepareDownload(job, normalized);
+  scans.set(job.id, { job, promise });
+  try {
+    const prepared = await promise;
+    return prepared && prepared.info ? { ok: true, info: prepared.info } : { ok: false };
+  } catch {
+    // Not final: the download itself has more ways to get at the file.
+    return { ok: false };
+  }
+});
+
+const normalizeOptions = (options) => {
   const normalized = {
     url: String(options.url || '').trim(),
     format:
@@ -955,7 +1035,12 @@ const runJob = async (job, options) => {
     audioQuality: options.audioQuality ? String(options.audioQuality) : undefined,
     embedCoverArt: !!options.embedCoverArt,
     playlistMode: options.playlistMode || 'single-video',
-    outputFolder: options.outputFolder || getDefaultDownloadFolder(),
+    // Episodes of a podcast go into a folder with its name.
+    outputFolder: path.join(
+      String(options.outputFolder || getDefaultDownloadFolder()),
+      options.subfolder ? safeName(options.subfolder) : '',
+    ),
+    fileName: options.fileName ? safeName(options.fileName, 'Folge') : undefined,
     encoding: normalizeEncoding(options.encoding),
     cookiesBrowser: ALLOWED_BROWSERS.has(options.cookiesBrowser) ? options.cookiesBrowser : 'none',
     playwrightFallback: !!options.playwrightFallback,
@@ -964,7 +1049,7 @@ const runJob = async (job, options) => {
   };
 
   if (!normalized.url) {
-    return { ok: false, error: 'Bitte eine URL eingeben.' };
+    return { error: 'Bitte eine URL eingeben.' };
   }
 
   // Allowed: http(s) URLs and yt-dlp searches in the strict pattern ytsearch[N]:text
@@ -972,9 +1057,108 @@ const runJob = async (job, options) => {
   // input are rejected; yt-dlp always gets the input after "--".
   const safeUrl = normalizeDownloadInput(normalized.url);
   if (!safeUrl) {
-    return { ok: false, error: 'Nur http(s)-Links oder ytsearch:-Suchen sind erlaubt.' };
+    return { error: 'Nur http(s)-Links oder ytsearch:-Suchen sind erlaubt.' };
   }
   normalized.url = safeUrl;
+  return { normalized };
+};
+
+// URL -> SiteResolver -> provider URL -> ProviderResolver. null after a cancellation.
+const resolveMedia = async (job, normalized, context) => {
+  try {
+    return await resolverManager.resolveOne(normalized.url, context);
+  } catch (err) {
+    const resolveError = toResolveError(err, { url: normalized.url });
+    if (resolveError.code === ResolveErrorCode.CANCELLED || job.cancelled) return null;
+    // No resolver responsible: the input still goes to yt-dlp. This covers
+    // special forms that no resolver needs to model (ytsearch:; local paths
+    // are already rejected above) and keeps the previous behavior exactly.
+    job.send('download:log', { line: `[Auflösung] ${resolveError.code}: ${resolveError.message}` });
+    return { sourceUrl: normalized.url, mediaUrl: normalized.url, provider: 'yt-dlp' };
+  }
+};
+
+const createJobContext = (job, normalized, logger) =>
+  buildResolveContext({
+    cookiesBrowser: normalized.cookiesBrowser,
+    playwrightFallback: normalized.playwrightFallback,
+    signal: job.abort.signal,
+    logger,
+  });
+
+// Runs yt-dlp without downloading and returns its JSON as text, null on failure.
+const readInfoJson = async (job, options) => {
+  for (const candidate of getYtDlpCandidates()) {
+    if (job.cancelled) return null;
+    const result = await new Promise((resolve) => {
+      const child = spawn(
+        candidate.command,
+        [...candidate.argsPrefix, ...buildYtDlpArgs({ ...options, scan: true })],
+        { windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } },
+      );
+      setJobChild(job, child);
+      const chunks = [];
+      child.stdout.on('data', (chunk) => chunks.push(chunk));
+      child.stderr.resume();
+      child.on('error', (error) => resolve({ missing: error.code === 'ENOENT' }));
+      child.on('close', (code) => {
+        job.child = null;
+        resolve({ json: code === 0 ? Buffer.concat(chunks).toString('utf8') : null });
+      });
+    });
+    if (!result.missing) return result.json || null;
+  }
+  return null;
+};
+
+/**
+ * Everything before the first byte: find the media URL and let yt-dlp read title,
+ * formats and playlist entries. For a single file the JSON is kept and the download
+ * uses it instead of asking the site again.
+ * @returns {Promise<{media: Object, info?: Object, infoFile?: string}|null>}
+ */
+const prepareDownload = async (job, normalized) => {
+  const deps = await getDependencyStatus();
+  const context = createJobContext(job, normalized, createResolveLogger(job));
+  const media = await resolveMedia(job, normalized, context);
+  if (!media) return null;
+  const json = await readInfoJson(job, {
+    ...normalized,
+    url: downloadUrlOf(media),
+    impersonate: deps.impersonateAvailable,
+  });
+  if (job.cancelled) return null;
+  let data = null;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    /* no usable scan, the download reads the page itself */
+  }
+  if (!data) return { media };
+
+  const isList = data._type === 'playlist';
+  const isPlaylist = isList && normalized.playlistMode !== 'single-video';
+  // yt-dlp cannot download from the JSON of a list, it only gives name and number here.
+  let infoFile;
+  if (!isList) {
+    fs.mkdirSync(SCAN_DIR, { recursive: true });
+    infoFile = path.join(SCAN_DIR, `${Number(job.id)}.json`);
+    fs.writeFileSync(infoFile, json, 'utf8');
+  }
+  return {
+    media,
+    infoFile,
+    info: {
+      title: data.title || '',
+      isLive: data.is_live === true,
+      playlist: isPlaylist ? { count: (data.entries || []).length } : null,
+    },
+  };
+};
+
+const runJob = async (job, options) => {
+  const { normalized, error } = normalizeOptions(options);
+  if (error) return { ok: false, error };
 
   // Output folder must be released (default download folder or chosen in the dialog).
   const ordner = getFolderPolicy().checkFolder(normalized.outputFolder);
@@ -996,37 +1180,55 @@ const runJob = async (job, options) => {
   const deps = await getDependencyStatus();
   normalized.aria2Path = deps.aria2Path;
 
-  // --- Resolution: URL -> SiteResolver -> provider URL -> ProviderResolver ---
   const logger = createResolveLogger(job);
-  const context = buildResolveContext({
-    cookiesBrowser: normalized.cookiesBrowser,
-    playwrightFallback: normalized.playwrightFallback,
-    signal: job.abort.signal,
-    logger,
-  });
+  const context = createJobContext(job, normalized, logger);
 
-  let media;
-  try {
-    media = await resolverManager.resolveOne(normalized.url, context);
-  } catch (err) {
-    const resolveError = toResolveError(err, { url: normalized.url });
-    if (resolveError.code === ResolveErrorCode.CANCELLED || job.cancelled) {
-      return { ok: false };
-    }
-    // No resolver responsible: the input still goes to yt-dlp. This covers
-    // special forms that no resolver needs to model (ytsearch:; local paths
-    // are already rejected above) and keeps the previous behavior exactly.
-    job.send('download:log', { line: `[Auflösung] ${resolveError.code}: ${resolveError.message}` });
-    media = { sourceUrl: normalized.url, mediaUrl: normalized.url, provider: 'yt-dlp' };
+  // A scan that ran ahead is used, also if it is still running. Playlists always need
+  // one for the folder name; a single video goes straight to the download, because a
+  // separate scan would only make it start later.
+  const scan = scans.get(job.id);
+  let prepared = scan ? await scan.promise.catch(() => null) : null;
+  if (!prepared && !job.cancelled) {
+    prepared =
+      normalized.playlistMode === 'single-video'
+        ? { media: await resolveMedia(job, normalized, context) }
+        : await prepareDownload(job, normalized);
   }
+  if (job.cancelled || !prepared || !prepared.media) {
+    removeInfoFile(prepared);
+    return { ok: false };
+  }
+  const { media, info } = prepared;
+  const playlist = info ? info.playlist : null;
+  if (info) job.send('download:info', { info });
+  if (playlist && normalized.playlistMode === 'playlist-items') {
+    normalized.outputFolder = path.join(normalized.outputFolder, safeName(info.title));
+  }
+
+  let infoFile = prepared.infoFile;
+  const runDownload = async (candidate, opts, runOpts) => {
+    if (infoFile) {
+      const file = infoFile;
+      infoFile = null;
+      try {
+        return await runDownloadWithCandidate(job, candidate, { ...opts, infoFile: file }, runOpts);
+      } catch (err) {
+        if (job.cancelled) throw err;
+        // Stream links from the scan may have expired in the queue.
+        job.send('download:log', { line: `[Scan] Veraltet, lese die Seite neu: ${err.message}` });
+      } finally {
+        fs.rmSync(file, { force: true });
+      }
+    }
+    return runDownloadWithCandidate(job, candidate, opts, runOpts);
+  };
 
   const result = await runDownloadCascade({
     media,
     options: normalized,
     deps,
     candidates: getYtDlpCandidates(),
-    runDownload: (candidate, opts, runOpts) =>
-      runDownloadWithCandidate(job, candidate, opts, runOpts),
+    runDownload,
     // Stage 5 explicitly requests the browser/session-based extraction.
     resolveStream: (url) =>
       resolverManager.resolveProvider(url, context, {
@@ -1038,7 +1240,7 @@ const runJob = async (job, options) => {
   });
 
   if (result.ok) {
-    await sendDownloadCompleted(job, normalized, result.filePath, result.candidate, deps);
+    await sendDownloadCompleted(job, normalized, result.filePath, result.candidate, deps, playlist);
     return { ok: true };
   }
 
@@ -1069,12 +1271,14 @@ ipcMain.handle('podcast:resolve', async (event, url) => {
       buildResolveContext({ logger: createResolveLogger() }),
       { only: ['podcast-rss'] },
     );
-    const episodes = references.map((media) => ({
+    const fileNames = episodeFileNames(references.map((media) => media.title));
+    const episodes = references.map((media, i) => ({
       title: media.title,
+      fileName: fileNames[i],
       audioUrl: downloadUrlOf(media),
       pubDate: (media.meta && media.meta.pubDate) || null,
     }));
-    return { ok: true, episodes };
+    return { ok: true, title: references[0].meta.feedTitle || 'Podcast', episodes };
   } catch (err) {
     return {
       ok: false,
@@ -1085,14 +1289,17 @@ ipcMain.handle('podcast:resolve', async (event, url) => {
 
 ipcMain.handle('download:cancel', (event, id) => {
   if (!fromApp(event)) return NOT_ALLOWED;
-  const job = jobs.get(id);
-  if (!job) return { ok: true };
+  dropScan(id);
+  if (jobs.has(id)) cancelJob(jobs.get(id));
+  return { ok: true };
+});
+
+const cancelJob = (job) => {
   job.cancelled = true;
   // End running resolution steps (feed fetch, headless browser).
   job.abort.abort();
   if (job.child) killTree(job.child);
-  return { ok: true };
-});
+};
 
 ipcMain.handle('folder:open', async (event, folderPath) => {
   if (!fromApp(event)) return NOT_ALLOWED;

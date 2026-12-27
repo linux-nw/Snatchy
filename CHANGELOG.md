@@ -4,6 +4,31 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Optional duration display: elapsed and remaining time in the queue, total time in the history. Off by default.
+- Pasted lists that mix titles and links: each title becomes the display name of its link, text without a link is ignored.
+- Playlists as separate videos go into a folder named after the playlist. Private or deleted entries are skipped and counted in the history.
+- Status "Wird gescannt" until the first data arrives. The next links in the queue are scanned ahead and start faster.
+- Keyboard shortcuts and a help page (F1).
+- The queue shows whether picture or sound is loading when a site delivers them as two files.
+
+### Changed
+
+- Podcast episodes go into a folder named after the podcast, the files are named after the episodes.
+- The whole window takes the color of the chosen format, every entry the color of its own category. Podcast episodes have their own color and icon.
+- One notification per playlist or pasted list, after its last file.
+- The duration starts with the first data. The remaining time is based on the average pace of about 20 seconds instead of the speed of the moment.
+
+### Fixed
+
+- The quality shown for podcasts is the one that is used.
+- Live streams are recorded. Before, the download got stuck on the live chat.
+- The fallbacks for age-restricted videos and unknown sites work again; their options were read as links.
+- The maximize button shows the restore icon while the window is maximized.
+- Spaces and line breaks around a pasted link no longer matter.
+- The paste button works again; reading the clipboard was blocked.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

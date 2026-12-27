@@ -22,6 +22,8 @@ Windows SmartScreen may show "Unknown publisher" on first launch because the fil
 2. Choose Video (MP4), Audio (MP3), Transcript (TXT) or Podcast (RSS feed).
 3. Press Enter or click the button. Downloads run in a queue, two at a time; progress and history are shown in the app.
 
+A playlist gets its own folder. Press F1 for help and all keyboard shortcuts.
+
 Included in the installer, you do not have to install any of these yourself: yt-dlp, ffmpeg, deno and aria2c.
 
 Optional and not included:

@@ -82,6 +82,16 @@ const SpeedPanel = ({ meter, lineMbit }) => {
   );
 };
 
+// Time since the start of a download. Own component for the same reason.
+const Elapsed = ({ since }) => {
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return formatDuration((now - since) / 1000);
+};
+
 const getSnatchyAPI = () => {
   if (!window.snatchy) {
     const noopListen = () => () => {};
@@ -90,11 +100,14 @@ const getSnatchyAPI = () => {
       setTheme: async () => ({ ok: true }),
       selectFolder: async () => null,
       startDownload: async () => ({ ok: false, error: 'Download ist nur in Electron verfügbar.' }),
+      scanDownload: async () => ({ ok: false }),
       cancelDownload: async () => ({ ok: true }),
       openFolder: async () => ({ ok: true }),
       openFile: async () => ({ ok: true }),
       resolvePodcast: async () => ({ ok: false, error: 'Nur in Electron verfügbar.' }),
       onStarted: noopListen,
+      onInfo: noopListen,
+      onRecording: noopListen,
       onProgress: noopListen,
       onLog: noopListen,
       onFinishing: noopListen,
@@ -141,13 +154,16 @@ function formatPubDate(raw) {
   return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-// File format tag (MP4/MP3/TXT) with color per format - the same colors as
-// the format icons (video=green, audio=chalk, transcript=purple).
-function formatTagInfo(format) {
-  if (format === 'transcript')
-    return { label: 'TXT', color: 'var(--vela-tertiary, oklch(0.78 0.15 300))' };
-  if (format === 'audio') return { label: 'MP3', color: 'var(--vela-audio)' };
-  return { label: 'MP4', color: 'var(--vela-video)' };
+// File type tag. Its color comes from the category of the entry, see styles.css.
+const FILE_TAGS = { transcript: 'TXT', audio: 'MP3', video: 'MP4' };
+
+// Color and icon of an entry. Podcast episodes are plain MP3 downloads otherwise.
+const categoryOf = (item) => item.category || item.format;
+
+function CategoryIcon({ item }) {
+  const Icon =
+    { transcript: IconText, audio: IconAudio, podcast: IconPodcast }[categoryOf(item)] || IconVideo;
+  return <Icon />;
 }
 
 // Heuristic: does the URL look like a playlist/collection? Covers the common
@@ -446,6 +462,24 @@ function IconMaximize() {
   );
 }
 
+function IconRestore() {
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 10 10"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x=".5" y="2.5" width="7" height="7" />
+      <path d="M2.5 2.5v-2h7v7h-2" />
+    </svg>
+  );
+}
+
 function IconWarn() {
   return (
     <svg
@@ -461,6 +495,25 @@ function IconWarn() {
       <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
       <line x1="12" x2="12" y1="9" y2="13" />
       <line x1="12" x2="12.01" y1="17" y2="17" />
+    </svg>
+  );
+}
+
+function IconHelp() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4" />
+      <line x1="12" x2="12.01" y1="17.5" y2="17.5" />
     </svg>
   );
 }
@@ -589,6 +642,112 @@ function Row({ title, hint, children }) {
   );
 }
 
+const FORMAT_KEYS = ['video', 'audio', 'transcript', 'podcast'];
+const SHORTCUTS = [
+  ['Strg + V', 'Link einfügen, egal wo du gerade bist'],
+  ['Enter', 'Download starten (im Linkfeld)'],
+  ['Strg + L', 'Ins Linkfeld springen'],
+  ['Strg + 1 bis 4', 'Video, Audio, Transkript, Podcast'],
+  ['Strg + O', 'Download-Ordner öffnen'],
+  ['Strg + Komma', 'Einstellungen'],
+  ['F1', 'Diese Hilfe'],
+  ['Esc', 'Fenster schließen'],
+];
+
+const HelpText = ({ title, children }) => (
+  <section className="set-group">
+    <h3>{title}</h3>
+    {children}
+  </section>
+);
+
+function HelpContent() {
+  return (
+    <div className="settings help">
+      <HelpText title="So geht's">
+        <p>
+          Link einfügen, Format wählen, Enter. Mehrere Links gehen auch auf einmal. Stehen Titel
+          dabei, zeigt Snatchy sie als Namen an.
+        </p>
+      </HelpText>
+      <HelpText title="Tastenkürzel">
+        <dl className="help-keys">
+          {SHORTCUTS.map(([keys, text]) => (
+            <div key={keys}>
+              <dt>{keys}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </HelpText>
+      <HelpText title="Formate">
+        <p>
+          <b>Video</b> speichert MP4, <b>Audio</b> speichert MP3.
+        </p>
+        <p>
+          <b>Transkript</b> speichert den gesprochenen Text. Gibt es keine Untertitel, schreibt
+          Whisper mit. Das musst du extra installieren.
+        </p>
+        <p>
+          <b>Podcast</b> braucht den Link zum RSS-Feed. Danach wählst du die Folgen aus. Sie landen
+          in einem Ordner mit dem Namen des Podcasts.
+        </p>
+      </HelpText>
+      <HelpText title="Playlists">
+        <p>
+          Bei einem Playlist-Link wählst du, was geladen wird. <b>Getrennte Videos</b> landen in
+          einem Ordner mit dem Namen der Playlist. <b>Ein langes Video</b> ist eine einzelne Datei.
+        </p>
+        <p>
+          Die Benachrichtigung kommt erst, wenn alles fertig ist. Private oder gelöschte Videos
+          werden übersprungen und im Verlauf gezählt.
+        </p>
+      </HelpText>
+      <HelpText title="Was der Status bedeutet">
+        <p>
+          <b>Wird gescannt</b>: Snatchy liest Titel und Formate. Die nächsten Links in der
+          Warteschlange werden schon vorher gescannt und starten dann schneller.
+        </p>
+        <p>
+          <b>Wird fertiggestellt</b>: Alles ist geladen, Bild und Ton werden zusammengefügt.
+        </p>
+        <p>
+          <b>Livestream</b>: Snatchy nimmt auf, bis der Stream endet. Ein Dauerstream endet nie.
+          Beim Entfernen bricht die Aufnahme ab, es bleibt höchstens eine unfertige Datei.
+        </p>
+      </HelpText>
+      <HelpText title="Dauer und Restzeit">
+        <p>
+          Die Anzeige schaltest du in den Einstellungen ein. Die Zeit läuft ab dem ersten geladenen
+          Byte, der Scan zählt nicht mit.
+        </p>
+        <p>
+          Die Restzeit rechnet mit dem Tempo der letzten rund 20 Sekunden. Sie gilt für die aktuelle
+          Datei.
+        </p>
+        <p>
+          Bei YouTube kommen Bild und Ton oft als zwei Dateien. Dann steht <b>Teil 1 von 2: Bild</b>{' '}
+          oder <b>Teil 2 von 2: Ton</b> dabei, und Fortschritt und Restzeit beginnen beim Ton neu.
+        </p>
+      </HelpText>
+      <HelpText title="Wenn etwas nicht klappt">
+        <p>
+          <b>Login oder Altersschranke:</b> In den Einstellungen den Browser wählen, in dem du
+          angemeldet bist, und ihn vorher schließen.
+        </p>
+        <p>
+          <b>Seite nicht unterstützt:</b> Den Fallback für schwierige Seiten einschalten. Er braucht
+          Playwright.
+        </p>
+        <p>
+          <b>Abgebrochen:</b> Auf das Pfeilsymbol am Eintrag klicken, um es noch einmal zu
+          versuchen.
+        </p>
+      </HelpText>
+    </div>
+  );
+}
+
 function VelaApp() {
   const [url, setUrl] = useState('');
   const [format, setFormat] = useState('video');
@@ -622,6 +781,11 @@ function VelaApp() {
   // Speed display: off by default. lineMbit is a string so the field can be empty.
   const [showSpeed, setShowSpeed] = useState(false);
   const [lineMbit, setLineMbit] = useState('');
+  const [showDuration, setShowDuration] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [etaEstimator] = useState(createEtaEstimator);
+  const [batches] = useState(createBatches);
   const [speedMeter] = useState(createSpeedMeter);
   // Podcast episode selection: null = closed, otherwise { feedUrl, loading, error, episodes }.
   const [podcastPicker, setPodcastPicker] = useState(null);
@@ -633,6 +797,23 @@ function VelaApp() {
   const [deps, setDeps] = useState({ ytDlpAvailable: true, ffmpegAvailable: true });
 
   const snatchy = getSnatchyAPI();
+
+  const links = parseLinkInput(url);
+  // The episode dialog handles one feed at a time.
+  const isFeed = links.length === 1 && looksLikePodcastFeed(links[0].url);
+  // Gray out formats that cannot match the pasted URL: for a
+  // detected RSS feed video/audio/transcript are impossible, for every
+  // other URL podcast is impossible. Empty field -> no restriction.
+  const disabledFormats = !url.trim()
+    ? []
+    : isFeed
+      ? ['video', 'audio', 'transcript']
+      : ['podcast'];
+  const changeFormat = (v) => {
+    setFormat(v);
+    if (v === 'video') setQuality('best');
+    else if (v === 'audio' || v === 'podcast') setQuality('256k');
+  };
 
   // Id of the currently running download (for backend events)
   const activeIdsRef = useRef(new Set());
@@ -675,6 +856,7 @@ function VelaApp() {
       if (savedOpenFileAfter !== null) setOpenFileAfter(savedOpenFileAfter === 'true');
       setShowSpeed(localStorage.getItem('snatchy-show-speed') === 'true');
       setLineMbit(localStorage.getItem('snatchy-line-mbit') || '');
+      setShowDuration(localStorage.getItem('snatchy-show-duration') === 'true');
       const savedEncoding = localStorage.getItem('snatchy-encoding');
       if (savedEncoding) setEncoding(savedEncoding);
       const savedCookies = localStorage.getItem('snatchy-cookies-browser');
@@ -690,6 +872,7 @@ function VelaApp() {
 
       try {
         const state = await snatchy.getState();
+        setMaximized(!!state.maximized);
         const savedFolder = localStorage.getItem('snatchy-output-folder');
         if (savedFolder) {
           setFolder(savedFolder);
@@ -735,6 +918,10 @@ function VelaApp() {
     localStorage.setItem('snatchy-line-mbit', lineMbit);
   }, [lineMbit]);
   useEffect(() => {
+    localStorage.setItem('snatchy-show-duration', String(showDuration));
+  }, [showDuration]);
+  useEffect(() => window.electron.onMaximizedChange(setMaximized), []);
+  useEffect(() => {
     localStorage.setItem('snatchy-encoding', encoding);
   }, [encoding]);
   useEffect(() => {
@@ -762,10 +949,9 @@ function VelaApp() {
   // from podcast back to video (the other three formats stay as they were).
   useEffect(() => {
     if (!url.trim()) return;
-    const feedLikely = looksLikePodcastFeed(url);
-    if (feedLikely && format !== 'podcast') {
-      setFormat('podcast');
-    } else if (!feedLikely && format === 'podcast') {
+    if (isFeed && format !== 'podcast') {
+      changeFormat('podcast');
+    } else if (!isFeed && format === 'podcast') {
       setFormat('video');
       setQuality('1080p');
     }
@@ -787,6 +973,7 @@ function VelaApp() {
   }, [
     showSpeed,
     lineMbit,
+    showDuration,
     folder,
     autoStart,
     notifications,
@@ -800,17 +987,78 @@ function VelaApp() {
     transcriptLang,
   ]);
 
+  // Result of a scan: name, and for playlists the number of entries.
+  const applyInfo = (id, info) =>
+    setDownloads((prev) =>
+      prev.map((d) =>
+        d.id === id
+          ? {
+              ...d,
+              filename: d.displayNameLocked || !info.title ? d.filename : info.title,
+              // The files of a playlist would otherwise overwrite its name.
+              displayNameLocked: d.displayNameLocked || !!(info.playlist && info.title),
+              isLive: info.isLive,
+              playlistCount: info.playlist ? info.playlist.count : undefined,
+            }
+          : d,
+      ),
+    );
+
+  // One entry of a batch is through. With the last one the notification appears and
+  // the folder opens.
+  const settle = (item, result, last) => {
+    const totals = batches.settle(item.batch, item.id, result, last && last.outputFolder);
+    if (!totals || totals.done === 0) return;
+    const target = totals.folder || folderRef.current;
+    const single = totals.done + totals.failed === 1 && last;
+    if (notificationsRef.current && typeof Notification !== 'undefined') {
+      try {
+        const failed = totals.failed ? `, ${totals.failed} fehlgeschlagen` : '';
+        const n = new Notification(
+          single ? 'Snatchy: Download abgeschlossen' : 'Snatchy: Downloads abgeschlossen',
+          {
+            body: single ? last.body : `${totals.done} fertig${failed}`,
+            icon: new URL('../assets/icons/icon-512.png', window.location.href).href,
+          },
+        );
+        // Click on the notification opens the finished file, or the folder for several.
+        n.onclick = () =>
+          single && last.filePath ? snatchy.openFile(last.filePath) : snatchy.openFolder(target);
+      } catch {
+        /* Notification not available */
+      }
+    }
+    if (openAfterRef.current) snatchy.openFolder(target);
+  };
+
   useEffect(() => {
     const updateItem = (id, patch) => {
       setDownloads((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
     };
 
+    // The time starts with the first data, not with the scan before it.
+    const markLoading = (id, patch) =>
+      setDownloads((prev) =>
+        prev.map((d) =>
+          d.id === id
+            ? { ...d, status: 'downloading', startedAt: d.startedAt || Date.now(), ...patch }
+            : d,
+        ),
+      );
+
+    const unsubscribeInfo = snatchy.onInfo(({ id, info }) => applyInfo(id, info));
+    const unsubscribeRecording = snatchy.onRecording(({ id }) => {
+      // ffmpeg reports several times a second, once is enough.
+      const item = downloadsRef.current.find((d) => d.id === id);
+      if (item && !item.recording) markLoading(id, { recording: true });
+    });
+
     const unsubscribeProgress = snatchy.onProgress((progress) => {
       if (progress.percent === undefined) return;
       speedMeter.update(progress.id, progress.bytesPerSecond || 0, Date.now());
-      updateItem(progress.id, {
-        // Back from "finishing" if a fallback stage downloads again.
-        status: 'downloading',
+      // Also back from "finishing" if a fallback stage downloads again.
+      markLoading(progress.id, {
+        etaSmooth: etaEstimator.update(progress.id, progress, Date.now()),
         progress: progress.percent,
         speed: progress.speed || undefined,
         eta: progress.eta || undefined,
@@ -823,13 +1071,41 @@ function VelaApp() {
     const unsubscribeLog = snatchy.onLog(({ id, line }) => {
       console.log('[Backend]', line);
       // Mark the Whisper phase so that the row shows an indeterminate progress.
-      if (/^\[Whisper\]/.test(line)) updateItem(id, { transcribing: true });
+      if (/^\[Whisper\]/.test(line)) markLoading(id, { transcribing: true });
+      const position = line.match(/^\[download\] Downloading item (\d+) of (\d+)/);
+      if (position) {
+        // yt-dlp reads the page of every playlist entry before loading it.
+        speedMeter.remove(id);
+        etaEstimator.remove(id);
+        updateItem(id, {
+          status: 'scanning',
+          progress: 0,
+          speed: undefined,
+          filesize: undefined,
+          etaSmooth: undefined,
+          part: null,
+          playlistIndex: Number(position[1]),
+          playlistCount: Number(position[2]),
+        });
+      }
+      const formatIds = parseFormatIds(line);
+      if (formatIds) updateItem(id, { formatIds, part: null });
+      const file = parseFilenameFromLog(line);
+      if (file) {
+        setDownloads((prev) =>
+          prev.map((d) => {
+            const part = d.id === id ? partLabel(file, d.formatIds) : null;
+            return part && part !== d.part
+              ? { ...d, part, progress: 0, speed: undefined, etaSmooth: undefined }
+              : d;
+          }),
+        );
+      }
       // For podcast episodes the clean episode title stays, instead of being
       // overwritten by the (often more technical) file name from the enclosure link.
       const activeItem = downloadsRef.current.find((d) => d.id === id);
       if (activeItem && activeItem.displayNameLocked) return;
-      const name = parseFilenameFromLog(line);
-      if (name) updateItem(id, { filename: name });
+      if (file) updateItem(id, { filename: file });
     });
 
     const unsubscribeFinishing = snatchy.onFinishing(({ id }) => {
@@ -837,38 +1113,32 @@ function VelaApp() {
       const item = downloadsRef.current.find((d) => d.id === id);
       // A playlist in one entry goes on with its next video, a transcript with
       // Whisper: both keep their slot.
-      if (
-        !item ||
-        item.format === 'transcript' ||
-        (item.playlistMode !== 'single' && looksLikePlaylist(item.url))
-      )
-        return;
+      if (!item || item.format === 'transcript' || item.playlistCount) return;
       updateItem(id, { status: 'finishing', speed: undefined, eta: undefined });
     });
 
     const unsubscribeCompleted = snatchy.onCompleted((payload) => {
       const id = payload.id;
       speedMeter.remove(id);
+      etaEstimator.remove(id);
       activeIdsRef.current.delete(id);
       const item = downloadsRef.current.find((d) => d.id === id);
       // Finished file: video/MP3 path or - for transcripts - the .txt file.
       const targetPath = payload && (payload.filePath || payload.transcriptPath);
-      if (notificationsRef.current && item && typeof Notification !== 'undefined') {
-        try {
-          const n = new Notification('Snatchy: Download abgeschlossen', {
-            body: item.filename || item.url,
-            icon: new URL('../assets/icons/icon-512.png', window.location.href).href,
-          });
-          // Click on the notification opens the finished file directly.
-          n.onclick = () => snatchy.openFile(targetPath || folderRef.current);
-        } catch {
-          /* Notification not available */
-        }
+      const outputFolder = payload.outputFolder || folderRef.current;
+      const files =
+        payload.playlist && !payload.playlist.combined
+          ? { count: payload.playlist.count, failed: payload.playlist.failed }
+          : null;
+      if (item) {
+        const parts = files ? ` · ${files.count - files.failed} Dateien` : '';
+        settle(item, 'done', {
+          body: (item.filename || item.url) + parts,
+          outputFolder,
+          filePath: files ? null : targetPath,
+        });
       }
-      if (openAfterRef.current) {
-        snatchy.openFolder(folderRef.current);
-      }
-      if (openFileAfterRef.current && targetPath) {
+      if (openFileAfterRef.current && targetPath && !files) {
         snatchy.openFile(targetPath);
       }
       // Completed downloads move into the history immediately instead of staying
@@ -880,8 +1150,11 @@ function VelaApp() {
           url: item.url,
           filename: item.filename,
           format: item.format,
+          category: item.category,
           completedAt: Date.now(),
-          outputFolder: (payload && payload.outputFolder) || folderRef.current,
+          durationMs: item.startedAt ? Date.now() - item.startedAt : undefined,
+          outputFolder,
+          files,
           filePath: payload && payload.filePath,
           transcriptText: payload && payload.transcriptText,
           transcriptPath: payload && payload.transcriptPath,
@@ -894,7 +1167,10 @@ function VelaApp() {
     const unsubscribeFailed = snatchy.onFailed(({ id, message }) => {
       console.error('Download fehlgeschlagen:', message);
       speedMeter.remove(id);
+      etaEstimator.remove(id);
       activeIdsRef.current.delete(id);
+      const item = downloadsRef.current.find((d) => d.id === id);
+      if (item) settle(item, 'failed');
       setDownloads((prev) =>
         prev.map((d) =>
           d.id === id
@@ -905,6 +1181,8 @@ function VelaApp() {
     });
 
     return () => {
+      unsubscribeInfo();
+      unsubscribeRecording();
       unsubscribeProgress();
       unsubscribeLog();
       unsubscribeFinishing();
@@ -913,46 +1191,61 @@ function VelaApp() {
     };
   }, [snatchy]);
 
+  const downloadOptions = (item) => ({
+    id: item.id,
+    url: item.url,
+    format: item.format === 'audio' ? 'mp3' : item.format === 'transcript' ? 'transcript' : 'mp4',
+    quality: item.format === 'video' ? String(item.quality).replace(/p$/i, '') : undefined,
+    audioQuality:
+      item.format === 'audio' && item.quality ? String(item.quality).toUpperCase() : undefined,
+    lang: item.format === 'transcript' ? item.lang || 'auto' : undefined,
+    whisperModel: item.whisperModel || 'base',
+    playlistMode:
+      item.playlistMode === 'single'
+        ? 'single-video'
+        : item.playlistMode === 'combined'
+          ? 'playlist-combined'
+          : 'playlist-items',
+    outputFolder: folderRef.current,
+    subfolder: item.subfolder,
+    fileName: item.fileName,
+    encoding: item.encoding || 'utf-8',
+    cookiesBrowser: item.cookiesBrowser || 'none',
+    playwrightFallback: !!item.playwrightFallback,
+    // Applies to all formats: video (MP4), audio/podcast episodes (MP3, real
+    // embedding) and transcript (TXT, preview in the history only).
+    embedCoverArt: item.coverArt === 'thumbnail',
+  });
+
   const startItem = useCallback(
     (item) => {
       activeIdsRef.current.add(item.id);
       setDownloads((prev) =>
         prev.map((d) =>
           d.id === item.id
-            ? { ...d, status: 'downloading', progress: 0, etaSeconds: undefined }
+            ? {
+                ...d,
+                status: 'scanning',
+                progress: 0,
+                etaSeconds: undefined,
+                etaSmooth: undefined,
+                startedAt: undefined,
+                recording: false,
+                part: null,
+                transcribing: false,
+              }
             : d,
         ),
       );
 
-      const options = {
-        id: item.id,
-        url: item.url,
-        format:
-          item.format === 'audio' ? 'mp3' : item.format === 'transcript' ? 'transcript' : 'mp4',
-        quality: item.format === 'video' ? String(item.quality).replace(/p$/i, '') : undefined,
-        audioQuality:
-          item.format === 'audio' && item.quality ? String(item.quality).toUpperCase() : undefined,
-        lang: item.format === 'transcript' ? item.lang || 'auto' : undefined,
-        whisperModel: item.whisperModel || 'base',
-        playlistMode:
-          item.playlistMode === 'single'
-            ? 'single-video'
-            : item.playlistMode === 'combined'
-              ? 'playlist-combined'
-              : 'playlist-items',
-        outputFolder: folderRef.current,
-        encoding: item.encoding || 'utf-8',
-        cookiesBrowser: item.cookiesBrowser || 'none',
-        playwrightFallback: !!item.playwrightFallback,
-        // Applies to all formats: video (MP4), audio/podcast episodes (MP3, real
-        // embedding) and transcript (TXT, preview in the history only).
-        embedCoverArt: item.coverArt === 'thumbnail',
-      };
+      const options = downloadOptions(item);
 
       snatchy
         .startDownload(options)
         .then((result) => {
           if (!result.ok) {
+            // Usually download:failed was first; settling twice has no effect.
+            settle(item, 'failed');
             setDownloads((prev) =>
               prev.map((d) =>
                 d.id === item.id ? { ...d, status: 'error', error: result.error } : d,
@@ -963,6 +1256,7 @@ function VelaApp() {
         })
         .catch((err) => {
           console.error('Backend Exception:', err);
+          settle(item, 'failed');
           setDownloads((prev) =>
             prev.map((d) => (d.id === item.id ? { ...d, status: 'error', error: String(err) } : d)),
           );
@@ -975,6 +1269,18 @@ function VelaApp() {
   // Process the queue, see core/downloadQueue.js for the rules
   useEffect(() => {
     pickNextDownloads(downloads, activeIdsRef.current).forEach(startItem);
+    const next = pickNextScan(downloads, activeIdsRef.current);
+    if (!next) return;
+    const setScan = (scan) =>
+      setDownloads((prev) => prev.map((d) => (d.id === next.id ? { ...d, scan } : d)));
+    setScan('running');
+    snatchy
+      .scanDownload(downloadOptions(next))
+      .catch(() => ({ ok: false }))
+      .then((result) => {
+        if (result.ok) applyInfo(next.id, result.info);
+        setScan(result.ok ? 'done' : 'failed');
+      });
   }, [downloads, startItem]);
 
   // Resolve the podcast RSS feed and open the episode selection dialog. The actual
@@ -992,6 +1298,7 @@ function VelaApp() {
             return {
               ...prev,
               loading: false,
+              title: result.title,
               episodes: result.episodes.map((ep, idx) => ({ ...ep, idx, selected: true })),
             };
           });
@@ -1062,10 +1369,14 @@ function VelaApp() {
       const base = Date.now();
       const newDownloads = selected.map((ep, i) => ({
         id: base + i,
+        batch: base,
         url: ep.audioUrl,
         filename: ep.title,
         displayNameLocked: true,
         format: 'audio',
+        category: 'podcast',
+        subfolder: prev.title,
+        fileName: ep.fileName,
         quality,
         encoding,
         cookiesBrowser,
@@ -1077,33 +1388,31 @@ function VelaApp() {
         speed: undefined,
         eta: undefined,
       }));
+      if (autoStart) newDownloads.forEach((d) => batches.open(base, d.id));
       setDownloads((dl) => [...newDownloads, ...dl]);
       return null;
     });
   }, [quality, encoding, cookiesBrowser, playwrightFallback, coverArt, autoStart]);
 
-  // Add download(s) to the queue. Detects several links at once
-  // (one per line/separated by whitespace, e.g. pasted from the clipboard)
-  // and creates a separate entry for each.
+  // Add download(s) to the queue, one entry per link. See core/linkInput.js for
+  // the accepted forms.
   const addDownload = useCallback(() => {
-    const trimmed = url.trim();
-    if (!trimmed) return;
+    const entries = parseLinkInput(url);
+    if (entries.length === 0) return;
 
     if (format === 'podcast') {
-      openPodcastPicker(trimmed);
+      openPodcastPicker(entries[0].url);
       setUrl('');
       return;
     }
 
-    const urls = trimmed
-      .split(/\s+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
     const base = Date.now();
-    const newDownloads = urls.map((u, i) => ({
+    const newDownloads = entries.map((entry, i) => ({
       id: base + i,
-      url: u,
-      filename: u,
+      batch: base,
+      url: entry.url,
+      filename: entry.title || entry.url,
+      displayNameLocked: entry.title !== '',
       format,
       quality,
       lang: transcriptLang,
@@ -1120,6 +1429,7 @@ function VelaApp() {
       eta: undefined,
     }));
 
+    if (autoStart) newDownloads.forEach((d) => batches.open(base, d.id));
     setDownloads((prev) => [...newDownloads, ...prev]);
     setUrl('');
   }, [
@@ -1139,15 +1449,23 @@ function VelaApp() {
 
   // Remove download (cancel the active download first)
   const removeDownload = (id) => {
-    if (activeIdsRef.current.delete(id)) snatchy.cancelDownload(id);
+    activeIdsRef.current.delete(id);
+    snatchy.cancelDownload(id); // also ends a scan that runs ahead
     speedMeter.remove(id);
+    etaEstimator.remove(id);
+    const item = downloads.find((d) => d.id === id);
+    if (item) settle(item, 'removed');
     setDownloads((prev) => prev.filter((d) => d.id !== id));
   };
 
   const queueDownload = (id) => {
+    const item = downloads.find((d) => d.id === id);
+    if (item) batches.open(item.batch, id);
     setDownloads((prev) =>
       prev.map((d) =>
-        d.id === id ? { ...d, status: 'queued', progress: 0, error: undefined } : d,
+        d.id === id
+          ? { ...d, status: 'queued', progress: 0, error: undefined, scan: undefined }
+          : d,
       ),
     );
   };
@@ -1155,6 +1473,48 @@ function VelaApp() {
   const openFolder = () => {
     snatchy.openFolder(folder);
   };
+
+  // Keyboard shortcuts, listed in SHORTCUTS. No dependency list: the handler always
+  // needs the current state.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (removeTarget) return; // the confirm dialog has its own keys
+      if (e.key === 'Escape') {
+        if (showHelp) setShowHelp(false);
+        else if (podcastPicker) closePodcastPicker();
+        else setShowSettings(false);
+        return;
+      }
+      if (podcastPicker) return;
+      const ctrl = e.ctrlKey && !e.altKey && !e.shiftKey;
+      const key = e.key.toLowerCase();
+      if (key === 'f1' || (ctrl && key === ',')) {
+        e.preventDefault();
+        setShowHelp(key === 'f1');
+        setShowSettings(key !== 'f1');
+        return;
+      }
+      if (!ctrl || showHelp || showSettings) return;
+      const field = document.querySelector('.vurl-inp');
+      if (key === 'v') {
+        // Only move the focus, the browser then pastes into the field itself.
+        if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) field.focus();
+      } else if (key === 'l') {
+        e.preventDefault();
+        field.select();
+        field.focus();
+      } else if (key === 'o') {
+        e.preventDefault();
+        openFolder();
+      } else if (/^[1-4]$/.test(key)) {
+        e.preventDefault();
+        const next = FORMAT_KEYS[key - 1];
+        if (!disabledFormats.includes(next) && next !== format) changeFormat(next);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   const chooseFolder = async () => {
     const selected = await snatchy.selectFolder();
@@ -1195,7 +1555,7 @@ function VelaApp() {
   };
 
   const activeCount = downloads.filter((d) =>
-    ['downloading', 'finishing', 'queued'].includes(d.status),
+    ['scanning', 'downloading', 'finishing', 'queued'].includes(d.status),
   ).length;
   const completedCount = history.length;
 
@@ -1237,62 +1597,76 @@ function VelaApp() {
       download.status === 'queued' ||
       download.status === 'paused' ||
       download.status === 'finishing' ||
+      download.status === 'scanning' ||
+      download.recording ||
       (isTranscript && download.transcribing);
     const downloadingLabel = isTranscript
       ? download.transcribing
         ? 'Transkribiere (Whisper)…'
         : 'Transkript wird erstellt…'
-      : download.speed
-        ? `${Math.round(pct)}% · ${download.speed}`
-        : `${Math.round(pct)}%`;
+      : download.recording
+        ? 'Livestream wird aufgenommen'
+        : download.speed
+          ? `${Math.round(pct)}% · ${download.speed}`
+          : `${Math.round(pct)}%`;
     const label =
       download.status === 'queued'
-        ? 'In Warteschlange'
-        : download.status === 'paused'
-          ? 'Angehalten'
-          : download.status === 'downloading'
-            ? downloadingLabel
-            : download.status === 'finishing'
-              ? 'Wird fertiggestellt…'
-              : download.status === 'error'
-                ? 'Fehlgeschlagen'
-                : download.status;
+        ? download.scan === 'running'
+          ? 'Wird vorab gescannt…'
+          : download.scan === 'done'
+            ? download.isLive
+              ? 'Bereit · Livestream'
+              : 'Bereit, wartet'
+            : 'In Warteschlange'
+        : download.status === 'scanning'
+          ? isTranscript
+            ? 'Suche Untertitel…'
+            : 'Wird gescannt…'
+          : download.status === 'paused'
+            ? 'Angehalten'
+            : download.status === 'downloading'
+              ? downloadingLabel
+              : download.status === 'finishing'
+                ? 'Wird fertiggestellt…'
+                : download.status === 'error'
+                  ? 'Fehlgeschlagen'
+                  : download.status;
 
-    const fillClass =
-      download.status === 'error'
-        ? 'fe'
-        : indeterminate
-          ? 'fq'
-          : isTranscript
-            ? 'ft'
-            : download.format === 'audio'
-              ? 'fa'
-              : 'fv';
-
-    const icoClass = isTranscript
-      ? 'vdli-transcript'
-      : download.format === 'audio'
-        ? 'vdli-audio'
-        : 'vdli-video';
+    const fillClass = download.status === 'error' ? 'fe' : indeterminate ? 'fq' : 'fv';
 
     return (
-      <div className={`vdlr vdlr-live is-${download.status}`}>
-        <div className={`vdlr-ico ${icoClass}`}>
-          {isTranscript ? (
-            <IconText />
-          ) : download.format === 'audio' ? (
-            <IconAudio />
-          ) : (
-            <IconVideo />
-          )}
+      <div className={`vdlr vdlr-live is-${download.status}`} data-category={categoryOf(download)}>
+        <div className="vdlr-ico">
+          <CategoryIcon item={download} />
         </div>
         <div className="vdlr-body">
           <div className="vdlr-name" title={download.error || download.filename}>
             {download.filename}
           </div>
           <div className="vdlr-meta">
+            {download.playlistCount > 0 && (
+              <span className="vdlr-time">
+                {download.playlistIndex
+                  ? `Video ${download.playlistIndex} von ${download.playlistCount}`
+                  : `${download.playlistCount} Videos`}
+              </span>
+            )}
             {download.filesize && <span className="vdlr-size">{download.filesize}</span>}
+            {download.part && download.status === 'downloading' && (
+              <span className="vdlr-time">{download.part}</span>
+            )}
             <span className={`vdlr-st st-${download.status}`}>{label}</span>
+            {showDuration &&
+              download.startedAt &&
+              ['scanning', 'downloading', 'finishing'].includes(download.status) && (
+                <span className="vdlr-time">
+                  <Elapsed since={download.startedAt} />
+                  {download.status === 'downloading' &&
+                    !download.transcribing &&
+                    download.etaSmooth > 0 &&
+                    ` · noch ca. ${formatDuration(roundEta(download.etaSmooth))}`}
+                </span>
+              )}
           </div>
           <div className="vdlr-track">
             <div
@@ -1329,34 +1703,24 @@ function VelaApp() {
   // text field for direct copying (file is additionally kept saved).
   function HistoryItem({ entry }) {
     const isTranscript = entry.format === 'transcript';
-    const icoClass = isTranscript
-      ? 'vdli-transcript'
-      : entry.format === 'audio'
-        ? 'vdli-audio'
-        : 'vdli-video';
     const expanded = expandedHistoryId === entry.id;
     const time = formatHistoryTime(entry.completedAt);
-    const tag = formatTagInfo(entry.format);
 
     const canToggle = isTranscript && !!entry.transcriptText;
     const toggle = () => setExpandedHistoryId(expanded ? null : entry.id);
 
     return (
-      <div className="vhist-item">
+      <div className="vhist-item" data-category={categoryOf(entry)}>
         <div className="vdlr">
           <div
             className={`vdlr-clickzone${canToggle ? ' vdlr-toggleable' : ''}`}
             onClick={canToggle ? toggle : undefined}
           >
-            <div className={`vdlr-ico ${icoClass}`}>
+            <div className="vdlr-ico">
               {entry.thumbnailUrl ? (
                 <img className="vdlr-thumb" src={entry.thumbnailUrl} alt="" />
-              ) : isTranscript ? (
-                <IconText />
-              ) : entry.format === 'audio' ? (
-                <IconAudio />
               ) : (
-                <IconVideo />
+                <CategoryIcon item={entry} />
               )}
             </div>
             <div className="vdlr-body">
@@ -1365,9 +1729,19 @@ function VelaApp() {
               </div>
               <div className="vdlr-meta">
                 <span className="vhist-time">{time}</span>
-                <span className="vhist-tag" style={{ color: tag.color }}>
-                  {tag.label}
-                </span>
+                <span className="vhist-tag">{FILE_TAGS[entry.format] || 'MP4'}</span>
+                {entry.files && (
+                  <span className="vdlr-time">
+                    {entry.files.failed
+                      ? `${entry.files.count - entry.files.failed} von ${entry.files.count} Dateien`
+                      : `${entry.files.count} Dateien`}
+                  </span>
+                )}
+                {showDuration && entry.durationMs > 0 && (
+                  <span className="vdlr-time" title="Gesamtdauer">
+                    Dauer {formatDuration(entry.durationMs / 1000)}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -1418,15 +1792,7 @@ function VelaApp() {
   }
 
   const InputCard = () => {
-    const platform = detectPlatform(url);
-    // Gray out formats that cannot match the pasted URL: for a
-    // detected RSS feed video/audio/transcript are impossible, for every
-    // other URL podcast is impossible. Empty field -> no restriction.
-    const disabledFormats = !url.trim()
-      ? []
-      : looksLikePodcastFeed(url)
-        ? ['video', 'audio', 'transcript']
-        : ['podcast'];
+    const platform = detectPlatform(links[0]?.url);
     const idle = downloads.length === 0;
     // Clicking download bumps the key, so the arrow icon is remounted and
     // replays its "launch" animation from the start every time.
@@ -1460,11 +1826,7 @@ function VelaApp() {
           {FormatToggle({
             value: format,
             disabled: disabledFormats,
-            onChange: (v) => {
-              setFormat(v);
-              if (v === 'video') setQuality('best');
-              else if (v === 'audio') setQuality('256k');
-            },
+            onChange: changeFormat,
           })}
           {format !== 'transcript' && (
             <div className="quality-select">
@@ -1483,7 +1845,7 @@ function VelaApp() {
             </button>
           </div>
         </div>
-        {looksLikePlaylist(url) && (
+        {links.some((link) => looksLikePlaylist(link.url)) && (
           <div className="pl-anim">
             {PlaylistMode({ mode: playlistMode, onChange: setPlaylistMode })}
           </div>
@@ -1639,6 +2001,12 @@ function VelaApp() {
             </span>
           </Row>
         )}
+      </section>
+      <section className="set-group">
+        <h3>Dauer</h3>
+        <Row title="Dauer anzeigen" hint="Laufzeit und Restzeit, im Verlauf die Gesamtdauer">
+          <Switch checked={showDuration} onChange={setShowDuration} label="Dauer anzeigen" />
+        </Row>
       </section>
       <section className="set-group">
         <h3>Dateien</h3>
@@ -2054,7 +2422,9 @@ function VelaApp() {
       const field = e.currentTarget.closest('.vurl').querySelector('.vurl-inp');
       if (field) field.focus();
       try {
-        const text = await navigator.clipboard.readText();
+        // Same as the browser does for Ctrl+V: a single-line field would otherwise
+        // drop line breaks and glue the lines of a list together.
+        const text = (await navigator.clipboard.readText()).replace(/\s+/g, ' ').trim();
         if (onChange) onChange(text);
         if (onPaste) onPaste(text);
       } catch {
@@ -2139,9 +2509,17 @@ function VelaApp() {
       </div>
       <button
         className="tb-btn"
+        onClick={() => setShowHelp(true)}
+        aria-label="Hilfe"
+        title="Hilfe (F1)"
+      >
+        <IconHelp />
+      </button>
+      <button
+        className="tb-btn"
         onClick={() => setShowSettings(true)}
         aria-label="Einstellungen"
-        title="Einstellungen"
+        title="Einstellungen (Strg + Komma)"
       >
         <IconGear />
       </button>
@@ -2149,8 +2527,12 @@ function VelaApp() {
         <button className="tc" title="Minimieren" onClick={() => window.electron.minimize()}>
           <IconMinimize />
         </button>
-        <button className="tc" title="Maximieren" onClick={() => window.electron.maximize()}>
-          <IconMaximize />
+        <button
+          className="tc"
+          title={maximized ? 'Verkleinern' : 'Maximieren'}
+          onClick={() => window.electron.maximize()}
+        >
+          {maximized ? <IconRestore /> : <IconMaximize />}
         </button>
         <button className="tc tc-x" title="Schließen" onClick={() => window.electron.close()}>
           <IconClose />
@@ -2174,6 +2556,19 @@ function VelaApp() {
               </IconButton>
             </header>
             {SettingsTab()}
+          </div>
+        </div>
+      )}
+      {showHelp && (
+        <div className="settings-overlay" onClick={() => setShowHelp(false)}>
+          <div className="settings-overlay-content" onClick={(e) => e.stopPropagation()}>
+            <header className="set-head">
+              <h2>Hilfe</h2>
+              <IconButton aria-label="Schließen" onClick={() => setShowHelp(false)}>
+                <IconClose />
+              </IconButton>
+            </header>
+            <HelpContent />
           </div>
         </div>
       )}
@@ -2205,5 +2600,6 @@ if (typeof window.electron === 'undefined') {
     minimize: () => window.ipcRenderer && window.ipcRenderer.send('window:minimize'),
     maximize: () => window.ipcRenderer && window.ipcRenderer.send('window:maximize'),
     close: () => window.ipcRenderer && window.ipcRenderer.send('window:close'),
+    onMaximizedChange: () => () => {},
   };
 }

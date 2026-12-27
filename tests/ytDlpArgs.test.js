@@ -182,3 +182,29 @@ test('ytsearch input comes after -- and never as an option', () => {
   assert.equal(args[args.length - 2], '--');
   assert.equal(args.filter((a) => a === '--').length, 1, 'exactly one --');
 });
+
+test('extra arguments come before --, otherwise yt-dlp reads them as links', () => {
+  const args = buildYtDlpArgs({ ...basis, extraArgs: ['--force-generic-extractor'] });
+  assert.ok(args.indexOf('--force-generic-extractor') < args.indexOf('--'));
+  assert.deepEqual(args.slice(-2), ['--', basis.url]);
+});
+
+test('a scan only prints JSON, its file replaces the link afterwards', () => {
+  const scan = buildYtDlpArgs({ ...basis, scan: true });
+  assert.ok(scan.includes('--dump-single-json') && scan.includes('--flat-playlist'));
+  assert.deepEqual(scan.slice(-2), ['--', basis.url]);
+  const load = buildYtDlpArgs({ ...basis, infoFile: 'C:/tmp/1.json' });
+  assert.deepEqual(load.slice(-2), ['--load-info-json', 'C:/tmp/1.json']);
+  assert.ok(!load.includes(basis.url));
+});
+
+test('the chat of a live stream is not loaded as subtitles', () => {
+  const args = buildYtDlpArgs({ ...basis, format: 'mp4' });
+  assert.equal(valueOf(args, '--compat-options'), 'no-live-chat');
+});
+
+test('a given file name is not read as a template', () => {
+  const args = buildYtDlpArgs({ ...basis, format: 'mp3', fileName: '100% %(id)s' });
+  assert.equal(valueOf(args, '--output'), '100%% %%(id)s.%(ext)s');
+  assert.equal(valueOf(buildYtDlpArgs(basis), '--output'), '%(title).180B.%(ext)s');
+});

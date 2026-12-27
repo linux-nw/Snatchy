@@ -925,17 +925,9 @@
   height: 100%;
   object-fit: cover;
 }
-.vdlr-ico.vdli-video {
+.vdlr-ico {
   background: var(--vela-primary-soft);
-  color: var(--vela-video);
-}
-.vdlr-ico.vdli-audio {
-  background: var(--vela-secondary-soft);
-  color: var(--vela-audio);
-}
-.vdlr-ico.vdli-transcript {
-  background: var(--vela-tertiary-soft);
-  color: var(--vela-tertiary);
+  color: var(--accent);
 }
 .vdlr-ico svg {
   width: 17px;
@@ -960,11 +952,19 @@
   margin-bottom: 6px;
 }
 .history-rail .vdlr-meta {
+  flex-wrap: wrap;
+  row-gap: 0;
   margin-bottom: 0;
 }
 .vdlr-size {
   font-family: var(--font-mono);
   font-size: 11px;
+  color: var(--vela-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.vdlr-time {
+  white-space: nowrap;
+  font: var(--type-xs);
   color: var(--vela-text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -1009,12 +1009,6 @@
 .vdlr-fill.fv {
   background: var(--vela-primary-text);
 }
-.vdlr-fill.fa {
-  background: var(--vela-secondary);
-}
-.vdlr-fill.ft {
-  background: var(--vela-tertiary);
-}
 .vdlr-fill.fd {
   background: var(--vela-success);
 }
@@ -1056,6 +1050,7 @@
   color: var(--vela-text-3);
 }
 .vhist-tag {
+  color: var(--accent);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -1549,6 +1544,7 @@ body {
 .speed-panel {
   flex: none;
 }
+.vdlr-st.st-scanning,
 .vdlr-st.st-finishing {
   color: var(--vela-primary-text);
 }
@@ -1656,23 +1652,37 @@ body {
   height: 14px;
 }
 
-/* Format color: flat and muted, only where it says something. */
-.app {
+/* Category color. The window takes the color of the chosen format, every entry in
+   queue and history the color of its own category. */
+.app,
+.app [data-category] {
   --accent: var(--moss-400);
-  --accent-bg: var(--vela-primary);
+  --accent-bg: var(--moss-500);
   --on-accent: var(--chalk-400);
+  /* The design system calls its main color "primary". */
+  --vela-primary: var(--accent-bg);
+  --vela-primary-hover: color-mix(in oklch, var(--accent-bg) 90%, white);
+  --vela-primary-press: color-mix(in oklch, var(--accent-bg) 90%, black);
+  --vela-primary-text: var(--accent);
+  --vela-primary-soft: color-mix(in oklch, var(--accent) 12%, transparent);
+  --vela-primary-line: color-mix(in oklch, var(--accent) 45%, transparent);
+  --vela-on-primary: var(--on-accent);
+  --vela-focus: var(--vela-primary-line);
 }
-.app:has([data-format='audio']) {
+.app:has([data-format='audio']),
+.app [data-category='audio'] {
   --accent: oklch(0.72 0.11 300);
   --accent-bg: var(--accent);
   --on-accent: var(--slate-950);
 }
-.app:has([data-format='transcript']) {
+.app:has([data-format='transcript']),
+.app [data-category='transcript'] {
   --accent: oklch(0.73 0.055 240);
   --accent-bg: var(--accent);
   --on-accent: var(--slate-950);
 }
-.app:has([data-format='podcast']) {
+.app:has([data-format='podcast']),
+.app [data-category='podcast'] {
   --accent: oklch(0.7 0.09 45);
   --accent-bg: var(--accent);
   --on-accent: var(--slate-950);
@@ -1701,12 +1711,6 @@ body {
 .app .command .vft-btn.on svg {
   color: var(--accent);
 }
-.vdlr-fill.fa {
-  background: oklch(0.72 0.11 300);
-}
-.vdlr-fill.ft {
-  background: oklch(0.73 0.055 240);
-}
 /* Speed graph: bigger, with a filled area. */
 .speed-graph {
   height: 60px;
@@ -1715,7 +1719,7 @@ body {
   fill: var(--vela-primary-soft);
 }
 .speed-graph polyline {
-  stroke: var(--moss-400);
+  stroke: var(--accent);
   stroke-width: 2;
   stroke-linejoin: round;
 }
@@ -2076,4 +2080,37 @@ body {
   .workspace:not(.is-idle) .opts-row {
     padding: 0;
   }
+}
+
+/* Help sheet, uses the layout of the settings */
+.help p {
+  margin: 8px 0;
+  font: var(--type-sm);
+  line-height: 1.55;
+  color: var(--vela-text-2);
+}
+.help b {
+  font-weight: var(--weight-semibold);
+  color: var(--vela-text);
+}
+.help-keys {
+  margin: 0;
+}
+.help-keys div {
+  display: flex;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--vela-border-subtle);
+  font: var(--type-sm);
+}
+.help-keys div:last-child {
+  border-bottom: none;
+}
+.help-keys dt {
+  flex: 0 0 120px;
+  color: var(--vela-text);
+}
+.help-keys dd {
+  margin: 0;
+  color: var(--vela-text-2);
 }

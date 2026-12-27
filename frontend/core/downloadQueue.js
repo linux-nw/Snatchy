@@ -54,5 +54,21 @@ const pickNextDownloads = (downloads, activeIds, max = MAX_PARALLEL_DOWNLOADS) =
   return picked;
 };
 
+// Waiting downloads are scanned ahead so that they start without a pause. Only the
+// next few: stream links expire. One at a time, to not look like a bot to the site.
+const SCAN_AHEAD = 3;
+
+/** @returns {Object|null} waiting entry to scan now */
+const pickNextScan = (downloads, activeIds) => {
+  if (downloads.some((d) => d.scan === 'running')) return null;
+  return (
+    downloads
+      .filter((d) => d.status === 'queued' && !activeIds.has(d.id) && d.format !== 'transcript')
+      .sort((a, b) => a.id - b.id)
+      .slice(0, SCAN_AHEAD)
+      .find((d) => !d.scan) || null
+  );
+};
+
 if (typeof module !== 'undefined')
-  module.exports = { MAX_PARALLEL_DOWNLOADS, MAX_FINISHING, pickNextDownloads };
+  module.exports = { MAX_PARALLEL_DOWNLOADS, MAX_FINISHING, pickNextDownloads, pickNextScan };

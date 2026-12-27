@@ -7,6 +7,7 @@ const {
   parseEta,
   parseProgressLine,
   isFinishingLine,
+  isRecordingLine,
 } = require('../backend/downloader/progress');
 const {
   SPEED_STALE_MS,
@@ -91,4 +92,12 @@ test('utilization refers to the line speed, otherwise to the peak', () => {
   assert.equal(speedUtilization(100, 200, 0), 50);
   assert.equal(speedUtilization(300, 300, 250), 100);
   assert.equal(speedUtilization(0, 0, 0), 0);
+});
+
+test('ffmpeg status lines mark a recording', () => {
+  assert.ok(
+    isRecordingLine('frame=  224 fps=0.0 q=-1.0 size=     254KiB time=00:00:15.00 speed=29x'),
+  );
+  assert.ok(isRecordingLine('size=     512KiB time=00:00:30.00 bitrate= 139.8kbits/s'));
+  assert.ok(!isRecordingLine('[download] Destination: size=1 time=2.mp4'));
 });

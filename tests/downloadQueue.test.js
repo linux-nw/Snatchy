@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { pickNextDownloads } = require('../frontend/core/downloadQueue');
+const { pickNextDownloads, pickNextScan } = require('../frontend/core/downloadQueue');
 
 const item = (id, extra = {}) => ({
   id,
@@ -97,4 +97,19 @@ test('the same link waits until its predecessor is finished', () => {
 test('only one transcript runs at a time', () => {
   const list = [item(1, { format: 'transcript' }), item(2, { format: 'transcript' }), item(3)];
   assert.deepEqual(ids(pickNextDownloads(list, new Set())), [1, 3]);
+});
+
+test('scans the next waiting entries ahead, one at a time', () => {
+  const list = [5, 4, 3, 2, 1].map((id) => item(id));
+  const active = new Set([1]);
+  const next = () => pickNextScan(list, active);
+  assert.equal(next().id, 2);
+  list.find((d) => d.id === 2).scan = 'running';
+  assert.equal(next(), null);
+  list.find((d) => d.id === 2).scan = 'done';
+  assert.equal(next().id, 3);
+  list.find((d) => d.id === 3).scan = 'failed';
+  list.find((d) => d.id === 4).scan = 'done';
+  assert.equal(next(), null, 'entry 5 is too far back');
+  assert.equal(pickNextScan([item(1, { format: 'transcript' })], new Set()), null);
 });
