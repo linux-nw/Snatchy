@@ -6,7 +6,6 @@ const {
   buildSubtitleArgs,
   buildPrintArgs,
   getAgeGateExtraArgs,
-  normalizeEncoding,
   normalizeWhisperModel,
   ALLOWED_BROWSERS,
 } = require('../backend/downloader/ytDlpArgs');
@@ -171,9 +170,6 @@ test('yt-dlp always prints UTF-8, otherwise titles lose characters like "ß"', (
 });
 
 test('inputs are limited to allowed values', () => {
-  assert.equal(normalizeEncoding('cp1252'), 'cp1252');
-  assert.equal(normalizeEncoding('quatsch'), 'utf-8');
-  assert.equal(normalizeEncoding('system'), 'system');
   assert.equal(normalizeWhisperModel('small'), 'small');
   assert.equal(normalizeWhisperModel('riesig'), 'base');
   assert.equal(ALLOWED_BROWSERS.has('firefox'), true);

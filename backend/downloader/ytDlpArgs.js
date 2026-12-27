@@ -6,25 +6,9 @@
  * a ResolvedMedia and knows nothing about providers.
  */
 
-// Allowed character sets for file names (= Python codec names, passed to PYTHONIOENCODING).
-// "system" leaves the environment untouched. Unknown values -> utf-8.
-const ALLOWED_ENCODINGS = new Set([
-  'system',
-  'utf-8',
-  'utf-8-sig',
-  'utf-16',
-  'ascii',
-  'cp1252',
-  'latin-1',
-  'iso-8859-15',
-  'cp437',
-  'cp850',
-  'mac-roman',
-]);
 // The bundled yt-dlp.exe ignores PYTHONIOENCODING and prints in the Windows code page,
 // which breaks characters like "ß" in titles and paths. Snatchy reads the output as UTF-8.
 const OUTPUT_ENCODING_ARGS = ['--encoding', 'utf-8'];
-const normalizeEncoding = (enc) => (ALLOWED_ENCODINGS.has(enc) ? enc : 'utf-8');
 
 // Browsers whose cookies yt-dlp can read via --cookies-from-browser.
 const ALLOWED_BROWSERS = new Set([
@@ -274,10 +258,8 @@ const buildPrintArgs = ({ field, url, cookiesBrowser, impersonate }) => {
 };
 
 module.exports = {
-  ALLOWED_ENCODINGS,
   ALLOWED_BROWSERS,
   ALLOWED_WHISPER_MODELS,
-  normalizeEncoding,
   normalizeWhisperModel,
   getAgeGateExtraArgs,
   buildYtDlpArgs,

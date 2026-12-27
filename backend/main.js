@@ -26,7 +26,6 @@ const {
   buildYtDlpArgs,
   buildSubtitleArgs,
   buildPrintArgs,
-  normalizeEncoding,
   normalizeWhisperModel,
   ALLOWED_BROWSERS,
 } = require('./downloader');
@@ -436,20 +435,9 @@ const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
         extraArgs: runOpts.extraArgs,
       }),
     ];
-    // Encoding: force UTF-8 by default so that umlauts (ü, ä, ö ...) and
-    // other Unicode characters in the file name do not turn into "?". Python otherwise
-    // uses the system code page on Windows. "system" leaves the environment untouched.
-    const env = { ...process.env };
-    if (options.encoding && options.encoding !== 'system') {
-      env.PYTHONIOENCODING = options.encoding;
-      // PYTHONUTF8=1 forces UTF-8 regardless of PYTHONIOENCODING, so only
-      // set it for utf-8 and explicitly disable it otherwise; otherwise a globally
-      // set PYTHONUTF8=1 takes effect and the chosen codec would be ignored.
-      env.PYTHONUTF8 = options.encoding === 'utf-8' ? '1' : '0';
-    }
     const child = spawn(candidate.command, args, {
       windowsHide: true,
-      env,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
     });
 
     setJobChild(job, child);
@@ -1041,7 +1029,6 @@ const normalizeOptions = (options) => {
       options.subfolder ? safeName(options.subfolder) : '',
     ),
     fileName: options.fileName ? safeName(options.fileName, 'Folge') : undefined,
-    encoding: normalizeEncoding(options.encoding),
     cookiesBrowser: ALLOWED_BROWSERS.has(options.cookiesBrowser) ? options.cookiesBrowser : 'none',
     playwrightFallback: !!options.playwrightFallback,
     lang: options.lang ? String(options.lang) : 'auto',

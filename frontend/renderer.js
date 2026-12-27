@@ -766,7 +766,6 @@ function VelaApp() {
   const [notifications, setNotifications] = useState(true);
   const [openAfter, setOpenAfter] = useState(false);
   const [openFileAfter, setOpenFileAfter] = useState(false);
-  const [encoding, setEncoding] = useState('utf-8');
   const [cookiesBrowser, setCookiesBrowser] = useState('none');
   const [playwrightFallback, setPlaywrightFallback] = useState(false);
   const [coverArt, setCoverArt] = useState('default');
@@ -850,8 +849,6 @@ function VelaApp() {
       setShowSpeed(localStorage.getItem('snatchy-show-speed') === 'true');
       setLineMbit(localStorage.getItem('snatchy-line-mbit') || '');
       setShowDuration(localStorage.getItem('snatchy-show-duration') === 'true');
-      const savedEncoding = localStorage.getItem('snatchy-encoding');
-      if (savedEncoding) setEncoding(savedEncoding);
       const savedCookies = localStorage.getItem('snatchy-cookies-browser');
       if (savedCookies) setCookiesBrowser(savedCookies);
       const savedPw = localStorage.getItem('snatchy-playwright-fallback');
@@ -915,9 +912,6 @@ function VelaApp() {
   }, [showDuration]);
   useEffect(() => window.electron.onMaximizedChange(setMaximized), []);
   useEffect(() => {
-    localStorage.setItem('snatchy-encoding', encoding);
-  }, [encoding]);
-  useEffect(() => {
     localStorage.setItem('snatchy-cookies-browser', cookiesBrowser);
   }, [cookiesBrowser]);
   useEffect(() => {
@@ -972,7 +966,6 @@ function VelaApp() {
     notifications,
     openAfter,
     openFileAfter,
-    encoding,
     cookiesBrowser,
     playwrightFallback,
     coverArt,
@@ -1202,7 +1195,6 @@ function VelaApp() {
     outputFolder: folderRef.current,
     subfolder: item.subfolder,
     fileName: item.fileName,
-    encoding: item.encoding || 'utf-8',
     cookiesBrowser: item.cookiesBrowser || 'none',
     playwrightFallback: !!item.playwrightFallback,
     // Applies to all formats: video (MP4), audio/podcast episodes (MP3, real
@@ -1371,7 +1363,6 @@ function VelaApp() {
         subfolder: prev.title,
         fileName: ep.fileName,
         quality,
-        encoding,
         cookiesBrowser,
         playwrightFallback,
         coverArt,
@@ -1385,7 +1376,7 @@ function VelaApp() {
       setDownloads((dl) => [...newDownloads, ...dl]);
       return null;
     });
-  }, [quality, encoding, cookiesBrowser, playwrightFallback, coverArt, autoStart]);
+  }, [quality, cookiesBrowser, playwrightFallback, coverArt, autoStart]);
 
   // Add download(s) to the queue, one entry per link. See core/linkInput.js for
   // the accepted forms.
@@ -1411,7 +1402,6 @@ function VelaApp() {
       lang: transcriptLang,
       whisperModel,
       playlistMode,
-      encoding,
       cookiesBrowser,
       playwrightFallback,
       coverArt,
@@ -1432,7 +1422,6 @@ function VelaApp() {
     transcriptLang,
     whisperModel,
     playlistMode,
-    encoding,
     cookiesBrowser,
     playwrightFallback,
     coverArt,
@@ -2010,17 +1999,6 @@ function VelaApp() {
             options={[
               { value: 'default', label: 'Keins' },
               { value: 'thumbnail', label: 'Video-Thumbnail' },
-            ]}
-          />
-        </Row>
-        <Row title="Dateinamen">
-          <Select
-            value={encoding}
-            onChange={setEncoding}
-            options={[
-              { value: 'utf-8', label: 'UTF-8' },
-              { value: 'cp1252', label: 'Windows-1252' },
-              { value: 'system', label: 'System' },
             ]}
           />
         </Row>

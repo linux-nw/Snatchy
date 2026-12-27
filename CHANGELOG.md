@@ -12,6 +12,10 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 - Settings headings have a small vertical bar in front.
 - The title bar buttons show a rounded surface on hover instead of filling the full height.
 
+### Removed
+
+- The setting for the encoding of file names. It had no effect, names are always UTF-8.
+
 ### Fixed
 
 - Titles with characters like "ß", umlauts, Japanese or emoji are shown correctly, and their files can be opened from the history.
