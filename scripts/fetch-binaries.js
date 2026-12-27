@@ -90,16 +90,10 @@ const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file
 const extractZip = (zip, dest) => {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
-  const r = spawnSync(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      'Expand-Archive -LiteralPath $env:SNATCHY_ZIP -DestinationPath $env:SNATCHY_DEST -Force',
-    ],
-    { stdio: 'inherit', env: { ...process.env, SNATCHY_ZIP: zip, SNATCHY_DEST: dest } },
-  );
+  // tar of Windows, also reads zip. Expand-Archive fails when the build runs under
+  // PowerShell 7, and the full path keeps the tar of Git out, which cannot read zip.
+  const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  const r = spawnSync(tar, ['-xf', zip, '-C', dest], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error(`Extraction failed:${zip}`);
 };
 
