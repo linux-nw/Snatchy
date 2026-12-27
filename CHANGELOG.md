@@ -4,6 +4,14 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- The speed display is always white instead of taking the color of the chosen format.
+- The sign above the link field keeps showing the chosen format when a link is in.
+- The formats sit in a common frame, the chosen one is a filled segment.
+- Settings headings have a small vertical bar in front.
+- The title bar buttons show a rounded surface on hover instead of filling the full height.
+
 ### Fixed
 
 - Titles with characters like "ß", umlauts, Japanese or emoji are shown correctly, and their files can be opened from the history.

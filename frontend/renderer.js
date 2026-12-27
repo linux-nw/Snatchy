@@ -457,7 +457,7 @@ function IconMaximize() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x=".5" y=".5" width="9" height="9" fill="none" />
+      <rect x=".5" y=".5" width="9" height="9" rx="1.5" fill="none" />
     </svg>
   );
 }
@@ -474,8 +474,8 @@ function IconRestore() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x=".5" y="2.5" width="7" height="7" />
-      <path d="M2.5 2.5v-2h7v7h-2" />
+      <rect x=".5" y="2.5" width="7" height="7" rx="1.5" />
+      <path d="M2.5 2.5V2A1.5 1.5 0 0 1 4 .5h4A1.5 1.5 0 0 1 9.5 2v4A1.5 1.5 0 0 1 8 7.5h-.5" />
     </svg>
   );
 }
@@ -579,9 +579,8 @@ function ConfirmRemove({ target, onCancel, onConfirm }) {
   );
 }
 
-// Halftone sign above the link field: shows the chosen format and turns into the
-// Snatchy mark as soon as a link is in. A shape says for a point (origin in the
-// middle) whether it is empty (0), format color (1) or chalk (2).
+// Halftone sign above the link field: shows the chosen format. A shape says for a
+// point (origin in the middle) whether it is empty (0) or filled (1).
 const SIGN_W = 28;
 const SIGN_H = 19;
 const SIGN_BARS = [2.5, 5.5, 8.5, 4.5, 9.5, 6.5, 3.5];
@@ -596,11 +595,6 @@ const SIGN_SHAPES = {
     const arc = x > -8.5 && y < 8.5 && (Math.abs(d - 9.3) < 1.3 || Math.abs(d - 15.6) < 1.3);
     return arc || Math.hypot(x + 6.2, y - 6.2) < 2.3 ? 1 : 0;
   },
-  ready: (x, y) => {
-    if (y < -8.5 || Math.abs(x) > (8.5 - y) * 0.64) return 0;
-    const cut = y + 2.5 + x * 0.35;
-    return Math.abs(cut) < 0.8 ? 0 : cut < 0 ? 2 : 1;
-  },
 };
 // Dots on an edge are only partly covered and get smaller, which smooths the outline.
 const SIGN_DOTS = Object.fromEntries(
@@ -614,17 +608,16 @@ const SIGN_DOTS = Object.fromEntries(
         ),
       ).filter(Boolean);
       const size = Math.sqrt(hits.length / 16);
-      return { size: size < 0.4 ? 0 : size, chalk: hits[0] === 2 };
+      return size < 0.4 ? 0 : size;
     }),
   ]),
 );
 const FormatSign = React.memo(({ shape }) => (
   <div className="sign">
-    {SIGN_DOTS[shape].map((dot, i) => (
+    {SIGN_DOTS[shape].map((size, i) => (
       <i
         key={i}
-        className={dot.chalk ? 'chalk' : undefined}
-        style={{ transform: `scale(${dot.size})`, transitionDelay: `${(i % SIGN_W) * 6}ms` }}
+        style={{ transform: `scale(${size})`, transitionDelay: `${(i % SIGN_W) * 6}ms` }}
       />
     ))}
   </div>
@@ -1891,7 +1884,7 @@ function VelaApp() {
     <div className={`layout${downloads.length === 0 ? ' is-idle' : ''}`}>
       <main className={`workspace${downloads.length === 0 ? ' is-idle' : ''}`} data-format={format}>
         <div className="ws-spacer ws-top" aria-hidden="true">
-          <FormatSign shape={url.trim() ? 'ready' : format} />
+          <FormatSign shape={format} />
         </div>
         {InputCard()}
         {(!deps.ytDlpAvailable || !deps.ffmpegAvailable) && (

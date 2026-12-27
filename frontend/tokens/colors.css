@@ -98,6 +98,7 @@
   --vela-warning: oklch(0.82 0.14 75);
   --vela-warning-soft: oklch(0.82 0.14 75 / 0.15);
   --vela-danger: oklch(0.66 0.2 25);
+  --vela-danger-strong: oklch(0.54 0.18 28); /* surface below white icons */
   --vela-danger-soft: oklch(0.66 0.2 25 / 0.15);
   --vela-info: oklch(0.74 0.11 236);
   --vela-info-soft: oklch(0.74 0.11 236 / 0.15);
