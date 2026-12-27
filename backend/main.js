@@ -18,6 +18,8 @@ const { fileURLToPath } = require('node:url');
 const {
   runDownloadCascade,
   buildFailureMessage,
+  parseProgressLine,
+  isFinishingLine,
   buildYtDlpArgs,
   buildSubtitleArgs,
   buildPrintArgs,
@@ -75,18 +77,49 @@ const migrateLegacyUserData = () => {
 migrateLegacyUserData();
 
 let mainWindow;
-let activeDownload = null;
-// Cancels running resolutions (fetch, headless browser) on cancel.
-let activeAbortController = null;
+// Running downloads by queue entry id. Each job has its own process, abort
+// controller and cancel flag, so cancelling one leaves the others alone.
+const jobs = new Map();
 
 // Registries are built once; new sites/hosts are added via
 // backend/sites or backend/providers, not via special cases here.
 const resolverManager = createDefaultResolverManager();
 // Session material stays in memory only, and only briefly.
 const sessionStore = new SessionStore();
-// Set by download:cancel so that multi-stage flows (transcript) do not continue with
-// the next stage after a cancellation.
-let cancelRequested = false;
+
+const createJob = (id) => {
+  const job = {
+    id,
+    child: null,
+    // Cancels running resolutions (fetch, headless browser).
+    abort: new AbortController(),
+    // Multi-stage flows (transcript) check this before starting the next stage.
+    cancelled: false,
+    // Every event carries the id; a cancelled job stays silent.
+    send: (channel, payload) => {
+      if (!job.cancelled) sendToRenderer(channel, { ...payload, id });
+    },
+  };
+  return job;
+};
+
+// yt-dlp.exe starts a second process and aria2c. child.kill() would only end
+// the first one on Windows and the download would keep running.
+const killTree = (child) => {
+  if (process.platform !== 'win32' || !child.pid) {
+    child.kill();
+    return;
+  }
+  spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }).on(
+    'error',
+    () => child.kill(),
+  );
+};
+
+const setJobChild = (job, child) => {
+  job.child = child;
+  if (job.cancelled) killTree(child);
+};
 
 const createWindow = () => {
   mainWindow = new BrowserWindow({
@@ -201,9 +234,10 @@ const getFolderPolicy = () => {
 
 // Structured logger for the resolution: additionally writes every line into the
 // log window of the app. Cookies/tokens are removed in the logger itself.
-const createResolveLogger = () =>
+const createResolveLogger = (job) =>
   createLogger({
-    sink: (line) => sendToRenderer('download:log', line),
+    sink: (line) =>
+      job ? job.send('download:log', { line }) : sendToRenderer('download:log', { line }),
   });
 
 /**
@@ -369,22 +403,6 @@ const getDependencyStatus = async () => {
   return depStatusCache;
 };
 
-const parseProgressLine = (line) => {
-  const percentMatch = line.match(/(\d+(?:\.\d+)?)%/);
-  if (!percentMatch) {
-    return null;
-  }
-
-  const parts = line.split('|').map((part) => part.trim());
-  return {
-    percent: Number.parseFloat(percentMatch[1]),
-    downloaded: parts[1] || '',
-    total: parts[2] || '',
-    speed: parts[3] || '',
-    eta: parts[4] || '',
-  };
-};
-
 // Determine the target file from a yt-dlp log line (full path resolved by --paths)
 // - for the "Delete" button in the history so that the right file is removed.
 const parseDestinationFromLine = (line) => {
@@ -394,7 +412,7 @@ const parseDestinationFromLine = (line) => {
   return match ? match[1].trim() : null;
 };
 
-const runDownloadWithCandidate = (candidate, options, runOpts = {}) =>
+const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
   new Promise((resolve, reject) => {
     const args = [
       ...candidate.argsPrefix,
@@ -417,7 +435,7 @@ const runDownloadWithCandidate = (candidate, options, runOpts = {}) =>
       env,
     });
 
-    activeDownload = child;
+    setJobChild(job, child);
 
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
@@ -428,11 +446,11 @@ const runDownloadWithCandidate = (candidate, options, runOpts = {}) =>
     let lastDestination = null;
 
     const handleOutput = (data) => {
-      const lines = data.split(/\r?\n/).filter(Boolean);
+      const lines = data.split(/[\r\n]+/).filter(Boolean);
       for (const line of lines) {
         const progress = parseProgressLine(line);
         if (progress) {
-          sendToRenderer('download:progress', progress);
+          job.send('download:progress', progress);
         } else {
           if (
             /^ERROR:|^\s*ERROR:|Unsupported URL|is not available|Unable to|HTTP Error/i.test(line)
@@ -441,7 +459,8 @@ const runDownloadWithCandidate = (candidate, options, runOpts = {}) =>
           }
           const dest = parseDestinationFromLine(line);
           if (dest) lastDestination = dest;
-          sendToRenderer('download:log', line);
+          if (isFinishingLine(line)) job.send('download:finishing');
+          job.send('download:log', { line });
         }
       }
     };
@@ -462,7 +481,7 @@ const runDownloadWithCandidate = (candidate, options, runOpts = {}) =>
     });
 
     child.on('close', (code) => {
-      activeDownload = null;
+      job.child = null;
       if (code === 0) {
         resolve(lastDestination);
         return;
@@ -505,7 +524,7 @@ const getThumbnailUrl = (candidate, url, cookiesBrowser, impersonate) =>
 
 // Sends "download:completed" - for MP3/MP4 with the cover image setting enabled,
 // also fetches the thumbnail URL for display in the history (best effort).
-const sendDownloadCompleted = async (normalized, filePath, candidate, deps) => {
+const sendDownloadCompleted = async (job, normalized, filePath, candidate, deps) => {
   let thumbnailUrl = null;
   if (
     (normalized.format === 'mp3' || normalized.format === 'mp4') &&
@@ -519,11 +538,7 @@ const sendDownloadCompleted = async (normalized, filePath, candidate, deps) => {
       deps && deps.impersonateAvailable,
     );
   }
-  sendToRenderer('download:completed', {
-    outputFolder: normalized.outputFolder,
-    filePath,
-    thumbnailUrl,
-  });
+  job.send('download:completed', { outputFolder: normalized.outputFolder, filePath, thumbnailUrl });
 };
 
 // openai-whisper provides NO `python -m whisper` (no __main__), but the
@@ -662,12 +677,12 @@ const findAudioFile = (dir) => {
   return audio.length ? path.join(dir, audio[0]) : null;
 };
 
-// Generic streaming spawn: sets activeDownload (for cancel), passes every
+// Generic streaming spawn: registers the process with the job (for cancel), passes every
 // line to onLine and remembers the last real error line.
-const spawnStreaming = (command, args, { env, onLine } = {}) =>
+const spawnStreaming = (job, command, args, { env, onLine } = {}) =>
   new Promise((resolve, reject) => {
     const child = spawn(command, args, { windowsHide: true, env: env || process.env });
-    activeDownload = child;
+    setJobChild(job, child);
     let lastErr = '';
     if (child.stdout) child.stdout.setEncoding('utf8');
     if (child.stderr) child.stderr.setEncoding('utf8');
@@ -690,17 +705,17 @@ const spawnStreaming = (command, args, { env, onLine } = {}) =>
       reject(err);
     });
     child.on('close', (code) => {
-      activeDownload = null;
+      job.child = null;
       resolve({ code, lastErr });
     });
   });
 
 // Complete transcript pipeline. Sends the same events as a download
 // (download:log / download:completed / download:failed) and returns {ok,error}.
-const runTranscript = async (normalized, deps) => {
-  const log = (m) => sendToRenderer('download:log', m);
+const runTranscript = async (job, normalized, deps) => {
+  const log = (m) => job.send('download:log', { line: m });
   const fail = (msg) => {
-    sendToRenderer('download:failed', msg);
+    job.send('download:failed', { message: msg });
     return { ok: false, error: msg };
   };
   const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' };
@@ -736,7 +751,7 @@ const runTranscript = async (normalized, deps) => {
       }),
     ];
     try {
-      await spawnStreaming(c.command, args, {
+      await spawnStreaming(job, c.command, args, {
         env,
         onLine: (line) => {
           const m =
@@ -760,7 +775,7 @@ const runTranscript = async (normalized, deps) => {
       'yt-dlp wurde nicht gefunden. Bitte installiere yt-dlp (z. B. "pip install yt-dlp") und stelle sicher, dass es im PATH liegt.',
     );
   }
-  if (cancelRequested) return { ok: false };
+  if (job.cancelled) return { ok: false };
 
   // Transcripts have no cover art of their own to embed (plain text) - with the
   // cover image setting enabled we still fetch the thumbnail on a best-effort basis
@@ -783,7 +798,7 @@ const runTranscript = async (normalized, deps) => {
         fs.writeFileSync(txtPath, text, 'utf8');
         log('Untertitel gefunden – Transkript gespeichert.');
         log(`Destination: ${txtPath}`);
-        sendToRenderer('download:completed', {
+        job.send('download:completed', {
           outputFolder: normalized.outputFolder,
           transcriptText: text,
           transcriptPath: txtPath,
@@ -806,13 +821,14 @@ const runTranscript = async (normalized, deps) => {
         '(benötigt zusätzlich ffmpeg im PATH).',
     );
   }
-  if (cancelRequested) return { ok: false };
+  if (job.cancelled) return { ok: false };
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'snatchy-trans-'));
   try {
     // Load audio through the existing download pipeline (gives real progress).
     log('Lade Audiospur für die Transkription …');
     await runDownloadWithCandidate(
+      job,
       ytCandidate,
       {
         ...normalized,
@@ -823,7 +839,7 @@ const runTranscript = async (normalized, deps) => {
       { impersonate: deps.impersonateAvailable },
     );
 
-    if (cancelRequested) return { ok: false };
+    if (job.cancelled) return { ok: false };
 
     const audioFile = findAudioFile(tmpDir);
     if (!audioFile) throw new Error('Audiodatei nach dem Download nicht gefunden.');
@@ -843,11 +859,11 @@ const runTranscript = async (normalized, deps) => {
     log(
       `[Whisper] Transkribiere Audio (Modell: ${normalized.whisperModel}) – das kann je nach Länge dauern …`,
     );
-    const { code } = await spawnStreaming(whisper.command, wargs, {
+    const { code } = await spawnStreaming(job, whisper.command, wargs, {
       env,
       onLine: (line) => log(line),
     });
-    if (cancelRequested) return { ok: false };
+    if (job.cancelled) return { ok: false };
     if (code !== 0) throw new Error(`Whisper wurde mit Code ${code} beendet.`);
 
     const base = path.basename(audioFile).replace(/\.[^.]+$/, '');
@@ -859,7 +875,7 @@ const runTranscript = async (normalized, deps) => {
     } catch {
       /* display is best effort, file stays saved anyway */
     }
-    sendToRenderer('download:completed', {
+    job.send('download:completed', {
       outputFolder: normalized.outputFolder,
       transcriptText: whisperText,
       transcriptPath: outTxtPath,
@@ -867,7 +883,7 @@ const runTranscript = async (normalized, deps) => {
     });
     return { ok: true };
   } catch (err) {
-    if (cancelRequested) return { ok: false };
+    if (job.cancelled) return { ok: false };
     let msg = err && err.message ? err.message : 'Transkription fehlgeschlagen.';
     if (err && err.code === 'ENOENT') msg = 'Whisper oder yt-dlp wurde nicht gefunden.';
     return fail(msg);
@@ -918,14 +934,19 @@ ipcMain.handle('dialog:select-folder', async (event) => {
 ipcMain.handle('download:start', async (event, options) => {
   if (!fromApp(event)) return NOT_ALLOWED;
   options = options || {};
-  if (activeDownload) {
-    return { ok: false, error: 'Es läuft bereits ein Download.' };
+  if (options.id === undefined || jobs.has(options.id)) {
+    return { ok: false, error: 'Dieser Download läuft bereits.' };
   }
-  cancelRequested = false;
-  // Own AbortController per operation: aborts running network/browser
-  // steps of the resolution when the user cancels.
-  activeAbortController = new AbortController();
+  const job = createJob(options.id);
+  jobs.set(job.id, job);
+  try {
+    return await runJob(job, options);
+  } finally {
+    if (jobs.get(job.id) === job) jobs.delete(job.id);
+  }
+});
 
+const runJob = async (job, options) => {
   const normalized = {
     url: String(options.url || '').trim(),
     format:
@@ -964,23 +985,23 @@ ipcMain.handle('download:start', async (event, options) => {
     };
   }
   normalized.outputFolder = ordner.path;
-  sendToRenderer('download:started', normalized);
+  job.send('download:started', normalized);
 
   // Transcript runs through its own pipeline (subtitles + Whisper fallback).
   if (normalized.format === 'transcript') {
     const depsT = await getDependencyStatus();
-    return await runTranscript(normalized, depsT);
+    return await runTranscript(job, normalized, depsT);
   }
 
   const deps = await getDependencyStatus();
   normalized.aria2Path = deps.aria2Path;
 
   // --- Resolution: URL -> SiteResolver -> provider URL -> ProviderResolver ---
-  const logger = createResolveLogger();
+  const logger = createResolveLogger(job);
   const context = buildResolveContext({
     cookiesBrowser: normalized.cookiesBrowser,
     playwrightFallback: normalized.playwrightFallback,
-    signal: activeAbortController ? activeAbortController.signal : undefined,
+    signal: job.abort.signal,
     logger,
   });
 
@@ -989,13 +1010,13 @@ ipcMain.handle('download:start', async (event, options) => {
     media = await resolverManager.resolveOne(normalized.url, context);
   } catch (err) {
     const resolveError = toResolveError(err, { url: normalized.url });
-    if (resolveError.code === ResolveErrorCode.CANCELLED || cancelRequested) {
+    if (resolveError.code === ResolveErrorCode.CANCELLED || job.cancelled) {
       return { ok: false };
     }
     // No resolver responsible: the input still goes to yt-dlp. This covers
     // special forms that no resolver needs to model (ytsearch:; local paths
     // are already rejected above) and keeps the previous behavior exactly.
-    sendToRenderer('download:log', `[Auflösung] ${resolveError.code}: ${resolveError.message}`);
+    job.send('download:log', { line: `[Auflösung] ${resolveError.code}: ${resolveError.message}` });
     media = { sourceUrl: normalized.url, mediaUrl: normalized.url, provider: 'yt-dlp' };
   }
 
@@ -1004,32 +1025,32 @@ ipcMain.handle('download:start', async (event, options) => {
     options: normalized,
     deps,
     candidates: getYtDlpCandidates(),
-    runDownload: runDownloadWithCandidate,
+    runDownload: (candidate, opts, runOpts) =>
+      runDownloadWithCandidate(job, candidate, opts, runOpts),
     // Stage 5 explicitly requests the browser/session-based extraction.
     resolveStream: (url) =>
       resolverManager.resolveProvider(url, context, {
         only: ['playwright-sniffer'],
       }),
-    isCancelled: () => cancelRequested,
-    log: (line) => sendToRenderer('download:log', line),
+    isCancelled: () => job.cancelled,
+    log: (line) => job.send('download:log', { line }),
     logger,
   });
 
   if (result.ok) {
-    await sendDownloadCompleted(normalized, result.filePath, result.candidate, deps);
+    await sendDownloadCompleted(job, normalized, result.filePath, result.candidate, deps);
     return { ok: true };
   }
 
-  // After a cancellation download:cancel has already reported "Download abgebrochen."
-  // - do not send a second error message afterwards.
-  if (cancelRequested) {
+  // The renderer removed the entry itself when the user cancelled.
+  if (job.cancelled) {
     return { ok: false };
   }
 
   const message = buildFailureMessage(result.error, { options: normalized, deps });
-  sendToRenderer('download:failed', message);
+  job.send('download:failed', { message });
   return { ok: false, error: message };
-});
+};
 
 // Podcast: RSS feed link -> list of episodes {title, audioUrl, pubDate}.
 // Downloads nothing itself, only the feed - the download then runs completely
@@ -1062,20 +1083,14 @@ ipcMain.handle('podcast:resolve', async (event, url) => {
   }
 });
 
-ipcMain.handle('download:cancel', () => {
-  cancelRequested = true;
+ipcMain.handle('download:cancel', (event, id) => {
+  if (!fromApp(event)) return NOT_ALLOWED;
+  const job = jobs.get(id);
+  if (!job) return { ok: true };
+  job.cancelled = true;
   // End running resolution steps (feed fetch, headless browser).
-  if (activeAbortController) {
-    activeAbortController.abort();
-    activeAbortController = null;
-  }
-  if (!activeDownload) {
-    return { ok: true };
-  }
-
-  activeDownload.kill();
-  activeDownload = null;
-  sendToRenderer('download:failed', 'Download abgebrochen.');
+  job.abort.abort();
+  if (job.child) killTree(job.child);
   return { ok: true };
 });
 

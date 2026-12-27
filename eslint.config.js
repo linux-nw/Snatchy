@@ -23,11 +23,21 @@ module.exports = tseslint.config(
   { languageOptions: { globals: globals.node } },
   // CommonJS files may use require.
   { files: ['**/*.js'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
-  // The renderer is a browser page; React and ReactDOM come from script tags, not from imports.
+  // The renderer is a browser page; React, ReactDOM and frontend/core come from script tags, not from imports.
   {
     files: ['frontend/**/*.js'],
     languageOptions: {
       globals: { ...globals.browser, React: 'readonly', ReactDOM: 'readonly' },
+    },
+  },
+  {
+    files: ['frontend/renderer.js'],
+    languageOptions: {
+      globals: {
+        createSpeedMeter: 'readonly',
+        speedUtilization: 'readonly',
+        pickNextDownloads: 'readonly',
+      },
     },
   },
 );

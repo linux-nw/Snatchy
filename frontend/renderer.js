@@ -21,6 +21,62 @@
   }
 })();
 
+// Speed display above the queue. Own component, so that only this part
+// re-renders every second and not the whole app.
+const SPEED_SAMPLES = 60;
+const SpeedPanel = ({ meter, lineMbit }) => {
+  const [samples, setSamples] = React.useState([]);
+  const [peak, setPeak] = React.useState(0);
+  React.useEffect(() => {
+    const tick = () => {
+      const s = meter.sample(Date.now());
+      setPeak(s.peak);
+      setSamples((prev) => [...prev, s.mbit].slice(-SPEED_SAMPLES));
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [meter]);
+
+  const mbit = samples.length ? samples[samples.length - 1] : 0;
+  const percent = speedUtilization(mbit, peak, lineMbit);
+  const top = Math.max(lineMbit || 0, peak, 1);
+  const points = samples
+    .map((v, i) => `${SPEED_SAMPLES - samples.length + i},${(30 - (v / top) * 28).toFixed(1)}`)
+    .join(' ');
+  return (
+    <div className="speed-panel">
+      <div className="speed-now">
+        <span className="speed-value">
+          {Math.round(mbit)} <small>Mbit/s</small>
+        </span>
+        <span className="speed-sub">
+          {(mbit / 8).toFixed(1).replace('.', ',')} MB/s · Höchstwert {Math.round(peak)} Mbit/s
+        </span>
+      </div>
+      <svg
+        className="speed-graph"
+        viewBox={`0 0 ${SPEED_SAMPLES - 1} 31`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <polyline points={points} />
+      </svg>
+      <div className="speed-load">
+        <span className="speed-value">
+          {percent} <small>%</small>
+        </span>
+        <span className="speed-sub">
+          {lineMbit > 0 ? `von ${lineMbit} Mbit/s` : 'vom Höchstwert'}
+        </span>
+      </div>
+      <div className="speed-bar">
+        <div style={{ width: percent + '%' }} />
+      </div>
+    </div>
+  );
+};
+
 const getSnatchyAPI = () => {
   if (!window.snatchy) {
     const noopListen = () => () => {};
@@ -37,6 +93,7 @@ const getSnatchyAPI = () => {
       onStarted: noopListen,
       onProgress: noopListen,
       onLog: noopListen,
+      onFinishing: noopListen,
       onCompleted: noopListen,
       onFailed: noopListen,
     };
@@ -453,6 +510,10 @@ function VelaApp() {
   const [playwrightFallback, setPlaywrightFallback] = useState(false);
   const [coverArt, setCoverArt] = useState('default');
   const [theme, setTheme] = useState('dark');
+  // Speed display: off by default. lineMbit is a string so the field can be empty.
+  const [showSpeed, setShowSpeed] = useState(false);
+  const [lineMbit, setLineMbit] = useState('');
+  const [speedMeter] = useState(createSpeedMeter);
   // Podcast episode selection: null = closed, otherwise { feedUrl, loading, error, episodes }.
   const [podcastPicker, setPodcastPicker] = useState(null);
   // Adjustable number for the "First N" / "Last N" quick selection in the episode dialog.
@@ -465,7 +526,7 @@ function VelaApp() {
   const snatchy = getSnatchyAPI();
 
   // Id of the currently running download (for backend events)
-  const activeIdRef = useRef(null);
+  const activeIdsRef = useRef(new Set());
   // Keep the current folder available for event handlers
   const folderRef = useRef(folder);
   useEffect(() => {
@@ -503,6 +564,8 @@ function VelaApp() {
       if (savedOpenAfter !== null) setOpenAfter(savedOpenAfter === 'true');
       const savedOpenFileAfter = localStorage.getItem('snatchy-open-file-after');
       if (savedOpenFileAfter !== null) setOpenFileAfter(savedOpenFileAfter === 'true');
+      setShowSpeed(localStorage.getItem('snatchy-show-speed') === 'true');
+      setLineMbit(localStorage.getItem('snatchy-line-mbit') || '');
       const savedEncoding = localStorage.getItem('snatchy-encoding');
       if (savedEncoding) setEncoding(savedEncoding);
       const savedCookies = localStorage.getItem('snatchy-cookies-browser');
@@ -557,6 +620,12 @@ function VelaApp() {
     localStorage.setItem('snatchy-open-file-after', String(openFileAfter));
   }, [openFileAfter]);
   useEffect(() => {
+    localStorage.setItem('snatchy-show-speed', String(showSpeed));
+  }, [showSpeed]);
+  useEffect(() => {
+    localStorage.setItem('snatchy-line-mbit', lineMbit);
+  }, [lineMbit]);
+  useEffect(() => {
     localStorage.setItem('snatchy-encoding', encoding);
   }, [encoding]);
   useEffect(() => {
@@ -607,6 +676,8 @@ function VelaApp() {
     settingsSavedTimeoutRef.current = setTimeout(() => setSettingsSaved(false), 1800);
     return () => clearTimeout(settingsSavedTimeoutRef.current);
   }, [
+    showSpeed,
+    lineMbit,
     folder,
     autoStart,
     notifications,
@@ -621,41 +692,55 @@ function VelaApp() {
   ]);
 
   useEffect(() => {
-    const updateActive = (patch) => {
-      setDownloads((prev) =>
-        prev.map((d) =>
-          d.id === activeIdRef.current
-            ? { ...d, ...(typeof patch === 'function' ? patch(d) : patch) }
-            : d,
-        ),
-      );
+    const updateItem = (id, patch) => {
+      setDownloads((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
     };
 
     const unsubscribeProgress = snatchy.onProgress((progress) => {
       if (progress.percent === undefined) return;
-      updateActive({
+      speedMeter.update(progress.id, progress.bytesPerSecond || 0, Date.now());
+      updateItem(progress.id, {
+        // Back from "finishing" if a fallback stage downloads again.
+        status: 'downloading',
         progress: progress.percent,
         speed: progress.speed || undefined,
         eta: progress.eta || undefined,
+        etaSeconds: progress.etaSeconds,
+        totalBytes: progress.totalBytes,
         filesize: progress.total || undefined,
       });
     });
 
-    const unsubscribeLog = snatchy.onLog((line) => {
+    const unsubscribeLog = snatchy.onLog(({ id, line }) => {
       console.log('[Backend]', line);
       // Mark the Whisper phase so that the row shows an indeterminate progress.
-      if (/^\[Whisper\]/.test(line)) updateActive({ transcribing: true });
+      if (/^\[Whisper\]/.test(line)) updateItem(id, { transcribing: true });
       // For podcast episodes the clean episode title stays, instead of being
       // overwritten by the (often more technical) file name from the enclosure link.
-      const activeItem = downloadsRef.current.find((d) => d.id === activeIdRef.current);
+      const activeItem = downloadsRef.current.find((d) => d.id === id);
       if (activeItem && activeItem.displayNameLocked) return;
       const name = parseFilenameFromLog(line);
-      if (name) updateActive({ filename: name });
+      if (name) updateItem(id, { filename: name });
+    });
+
+    const unsubscribeFinishing = snatchy.onFinishing(({ id }) => {
+      speedMeter.remove(id);
+      const item = downloadsRef.current.find((d) => d.id === id);
+      // A playlist in one entry goes on with its next video, a transcript with
+      // Whisper: both keep their slot.
+      if (
+        !item ||
+        item.format === 'transcript' ||
+        (item.playlistMode !== 'single' && looksLikePlaylist(item.url))
+      )
+        return;
+      updateItem(id, { status: 'finishing', speed: undefined, eta: undefined });
     });
 
     const unsubscribeCompleted = snatchy.onCompleted((payload) => {
-      const id = activeIdRef.current;
-      activeIdRef.current = null;
+      const id = payload.id;
+      speedMeter.remove(id);
+      activeIdsRef.current.delete(id);
       const item = downloadsRef.current.find((d) => d.id === id);
       // Finished file: video/MP3 path or - for transcripts - the .txt file.
       const targetPath = payload && (payload.filePath || payload.transcriptPath);
@@ -697,10 +782,10 @@ function VelaApp() {
       }
     });
 
-    const unsubscribeFailed = snatchy.onFailed((message) => {
+    const unsubscribeFailed = snatchy.onFailed(({ id, message }) => {
       console.error('Download fehlgeschlagen:', message);
-      const id = activeIdRef.current;
-      activeIdRef.current = null;
+      speedMeter.remove(id);
+      activeIdsRef.current.delete(id);
       setDownloads((prev) =>
         prev.map((d) =>
           d.id === id
@@ -713,6 +798,7 @@ function VelaApp() {
     return () => {
       unsubscribeProgress();
       unsubscribeLog();
+      unsubscribeFinishing();
       unsubscribeCompleted();
       unsubscribeFailed();
     };
@@ -720,12 +806,17 @@ function VelaApp() {
 
   const startItem = useCallback(
     (item) => {
-      activeIdRef.current = item.id;
+      activeIdsRef.current.add(item.id);
       setDownloads((prev) =>
-        prev.map((d) => (d.id === item.id ? { ...d, status: 'downloading', progress: 0 } : d)),
+        prev.map((d) =>
+          d.id === item.id
+            ? { ...d, status: 'downloading', progress: 0, etaSeconds: undefined }
+            : d,
+        ),
       );
 
       const options = {
+        id: item.id,
         url: item.url,
         format:
           item.format === 'audio' ? 'mp3' : item.format === 'transcript' ? 'transcript' : 'mp4',
@@ -758,7 +849,7 @@ function VelaApp() {
                 d.id === item.id ? { ...d, status: 'error', error: result.error } : d,
               ),
             );
-            if (activeIdRef.current === item.id) activeIdRef.current = null;
+            activeIdsRef.current.delete(item.id);
           }
         })
         .catch((err) => {
@@ -766,18 +857,15 @@ function VelaApp() {
           setDownloads((prev) =>
             prev.map((d) => (d.id === item.id ? { ...d, status: 'error', error: String(err) } : d)),
           );
-          if (activeIdRef.current === item.id) activeIdRef.current = null;
+          activeIdsRef.current.delete(item.id);
         });
     },
     [snatchy],
   );
 
-  // Process the queue sequentially: one download at a time
+  // Process the queue, see core/downloadQueue.js for the rules
   useEffect(() => {
-    if (activeIdRef.current !== null) return;
-    if (downloads.some((d) => d.status === 'downloading')) return;
-    const next = downloads.filter((d) => d.status === 'queued').sort((a, b) => a.id - b.id)[0];
-    if (next) startItem(next);
+    pickNextDownloads(downloads, activeIdsRef.current).forEach(startItem);
   }, [downloads, startItem]);
 
   // Resolve the podcast RSS feed and open the episode selection dialog. The actual
@@ -942,10 +1030,8 @@ function VelaApp() {
 
   // Remove download (cancel the active download first)
   const removeDownload = (id) => {
-    if (activeIdRef.current === id) {
-      snatchy.cancelDownload();
-      activeIdRef.current = null;
-    }
+    if (activeIdsRef.current.delete(id)) snatchy.cancelDownload(id);
+    speedMeter.remove(id);
     setDownloads((prev) => prev.filter((d) => d.id !== id));
   };
 
@@ -999,8 +1085,8 @@ function VelaApp() {
     });
   };
 
-  const activeCount = downloads.filter(
-    (d) => d.status === 'downloading' || d.status === 'queued',
+  const activeCount = downloads.filter((d) =>
+    ['downloading', 'finishing', 'queued'].includes(d.status),
   ).length;
   const completedCount = history.length;
 
@@ -1041,6 +1127,7 @@ function VelaApp() {
     const indeterminate =
       download.status === 'queued' ||
       download.status === 'paused' ||
+      download.status === 'finishing' ||
       (isTranscript && download.transcribing);
     const downloadingLabel = isTranscript
       ? download.transcribing
@@ -1056,9 +1143,11 @@ function VelaApp() {
           ? 'Angehalten'
           : download.status === 'downloading'
             ? downloadingLabel
-            : download.status === 'error'
-              ? 'Fehlgeschlagen'
-              : download.status;
+            : download.status === 'finishing'
+              ? 'Wird fertiggestellt…'
+              : download.status === 'error'
+                ? 'Fehlgeschlagen'
+                : download.status;
 
     const fillClass =
       download.status === 'error'
@@ -1263,6 +1352,7 @@ function VelaApp() {
             value: url,
             onChange: setUrl,
             onPaste: (text) => setUrl(text),
+            onSubmit: addDownload,
             placeholder:
               format === 'podcast'
                 ? 'Podcast-RSS-Feed-Link einfügen...'
@@ -1391,6 +1481,7 @@ function VelaApp() {
                   </button>
                 )}
               </div>
+              {showSpeed && <SpeedPanel meter={speedMeter} lineMbit={Number(lineMbit) || 0} />}
               <div className="dl-list">
                 {downloads.map((d) => (
                   <React.Fragment key={d.id}>{DownloadItem({ download: d })}</React.Fragment>
@@ -1511,6 +1602,28 @@ function VelaApp() {
                   onChange={setNotifications}
                   label="Benachrichtigung bei Fertigstellung"
                 />
+              ),
+            })}
+            {SettingsCard({
+              hint: 'Zeigt Gesamttempo und Auslastung über der Warteschlange. Bleibt lokal, es wird nichts gesendet.',
+              children: (
+                <>
+                  <Switch
+                    checked={showSpeed}
+                    onChange={setShowSpeed}
+                    label="Geschwindigkeit anzeigen"
+                  />
+                  {showSpeed && (
+                    <label className="speed-line">
+                      <span>Deine Leitung in Mbit/s (leer = Vergleich mit Höchstwert)</span>
+                      <Input
+                        value={lineMbit}
+                        onChange={(v) => setLineMbit(String(v).replace(/\D/g, '').slice(0, 5))}
+                        placeholder="z. B. 250"
+                      />
+                    </label>
+                  )}
+                </>
               ),
             })}
             {SettingsCard({
@@ -1949,9 +2062,12 @@ function VelaApp() {
     );
   }
 
-  function UrlBar({ value, onChange, onPaste, placeholder }) {
+  function UrlBar({ value, onChange, onPaste, onSubmit, placeholder }) {
     const filled = value && value.length > 0;
-    const handlePaste = async () => {
+    const handlePaste = async (e) => {
+      // Move focus to the text field, otherwise Enter would press the paste button again.
+      const field = e.currentTarget.parentElement.querySelector('.vurl-inp');
+      if (field) field.focus();
       try {
         const text = await navigator.clipboard.readText();
         if (onChange) onChange(text);
@@ -1975,6 +2091,9 @@ function VelaApp() {
           className="vurl-inp"
           value={value}
           onChange={(e) => onChange && onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && onSubmit) onSubmit();
+          }}
           placeholder={placeholder || 'Video- oder Playlist-URL einfügen...'}
           spellCheck={false}
           autoComplete="off"

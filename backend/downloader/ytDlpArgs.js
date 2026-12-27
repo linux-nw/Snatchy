@@ -54,6 +54,17 @@ const getAgeGateExtraArgs = (url) => {
   return null;
 };
 
+// Link straight to a video file. Its metadata would only be file name and link,
+// but embedding it rewrites the whole file (about 30 s for 5 GB).
+const isDirectVideoLink = (url) => {
+  try {
+    const { protocol, pathname } = new URL(url);
+    return /^https?:$/.test(protocol) && /\.(mp4|m4v|mov|mkv|webm)$/i.test(pathname);
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Preparation for the yt-dlp download.
  * @param {Object} options
@@ -136,7 +147,9 @@ const buildYtDlpArgs = ({
     args.push('--format', formatString, '--merge-output-format', 'mp4');
     // --embed-chapters embeds chapter marks where the site provides them
     // (e.g. YouTube chapters, Twitch VOD markers), no-op otherwise, costs nothing.
-    args.push('--embed-subs', '--embed-metadata', '--embed-chapters');
+    if (!isDirectVideoLink(url)) {
+      args.push('--embed-subs', '--embed-metadata', '--embed-chapters');
+    }
     // Embed the video thumbnail as cover art (attached-pic stream in the MP4),
     // just like with MP3. The same setting applies to both formats.
     if (embedCoverArt) {
@@ -163,6 +176,11 @@ const buildYtDlpArgs = ({
   // single stream, without being blocked by YouTube. dash/m3u8 (HLS sites like
   // Twitch) stay with the native downloader, since many small
   // segments already run individually there and aria2c would only add overhead per segment.
+  //
+  // Direct links are often several GB: by default the 16 connections write at 16
+  // places of an empty file and Windows first fills all gaps with zeros, which
+  // stalls the start for up to 20 s. inorder fills the file from the beginning.
+  // Not for YouTube: more requests per file made it 3-4 times slower there.
   if (aria2Path) {
     args.push(
       '--downloader',
@@ -170,7 +188,9 @@ const buildYtDlpArgs = ({
       '--downloader',
       'dash,m3u8:native',
       '--downloader-args',
-      'aria2c:-x 16 -s 16 -k 1M',
+      isDirectVideoLink(url)
+        ? 'aria2c:-x 16 -s 16 -k 16M --stream-piece-selector=inorder'
+        : 'aria2c:-x 16 -s 16 -k 1M',
     );
   }
 

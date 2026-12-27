@@ -7,10 +7,13 @@
  */
 
 const { runDownloadCascade, buildFailureMessage } = require('./YtDlpDownloader');
+const { parseProgressLine, isFinishingLine } = require('./progress');
 const ytDlpArgs = require('./ytDlpArgs');
 
 module.exports = {
   runDownloadCascade,
   buildFailureMessage,
+  parseProgressLine,
+  isFinishingLine,
   ...ytDlpArgs,
 };

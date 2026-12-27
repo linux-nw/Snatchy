@@ -30,9 +30,9 @@ const SHOW_LATEST = process.argv.includes('--show-latest');
 
 // Pinned release (tag), pinned file (asset), pinned checksum (digest).
 // The checksums were cross-checked against the vendor checksum files:
-//   yt-dlp  2026.10.26  SHA2-256SUMS of the release
+//   yt-dlp  2026.12.12  SHA2-256SUMS of the release
 //   deno    v2.9.8      deno-x86_64-pc-windows-msvc.zip.sha256sum of the release
-//   ffmpeg  autobuild-2026-11-10-20-59  checksums.sha256 of the release
+//   ffmpeg  autobuild-2026-12-26-18-48  checksums.sha256 of the release
 //   aria2   release-1.37.0  (no checksum file; value computed by ourselves)
 // Note: FFmpeg builds delete old dated releases after some time. If the
 // tag is missing (HTTP 404), enter a current tag with checksum using --show-latest.
@@ -40,17 +40,17 @@ const SOURCES = [
   {
     name: 'yt-dlp',
     repo: 'yt-dlp/yt-dlp',
-    tag: '2026.10.26',
+    tag: '2026.12.12',
     asset: 'yt-dlp.exe',
-    digest: 'sha256:f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d',
+    digest: 'sha256:4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6',
     files: [{ from: 'yt-dlp.exe', to: 'yt-dlp.exe' }],
   },
   {
     name: 'ffmpeg',
     repo: 'yt-dlp/FFmpeg-Builds',
-    tag: 'autobuild-2026-11-10-20-59',
-    asset: 'ffmpeg-N-128757-g4b42530309-win64-gpl-shared.zip',
-    digest: 'sha256:c780c81afa60bd79545e6391d383ee5142806d754c96f487c4eeec344841eb48',
+    tag: 'autobuild-2026-12-26-18-48',
+    asset: 'ffmpeg-N-130957-gd1fe912794-win64-gpl-shared.zip',
+    digest: 'sha256:db0bf514196576c0276b0db4d187c20b364160d827e0218433e0838cd6111b24',
     // Shared build: ffmpeg/ffprobe are small, the codecs live in the DLLs.
     files: [
       { from: '*/bin/ffmpeg.exe', to: 'ffmpeg.exe' },

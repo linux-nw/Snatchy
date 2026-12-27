@@ -58,6 +58,29 @@ test('audio-raw downloads audio without re-encode (Whisper preparation)', () => 
   assert.ok(!args.includes('--extract-audio'));
 });
 
+test('direct video links skip the metadata rewrite, pages do not', () => {
+  const embeds = (url, extra) =>
+    buildYtDlpArgs({ ...basis, format: 'mp4', url, ...extra }).filter((a) =>
+      a.startsWith('--embed'),
+    );
+  assert.deepEqual(embeds('https://cdn.example/film_6660k.mp4?token=1'), []);
+  assert.deepEqual(embeds('https://cdn.example/film.MP4', { embedCoverArt: true }), [
+    '--embed-thumbnail',
+  ]);
+  assert.equal(embeds('https://example.com/watch?file=a.mp4').length, 3);
+  assert.equal(embeds('https://cdn.example/live.m3u8').length, 3);
+  assert.equal(embeds('ytsearch1:film.mp4').length, 3);
+});
+
+test('aria2c fills direct links from the start, other sites keep the default', () => {
+  const aria = (url) =>
+    buildYtDlpArgs({ ...basis, format: 'mp4', url, aria2Path: 'aria2c' }).find((a) =>
+      a.startsWith('aria2c:'),
+    );
+  assert.match(aria('https://cdn.example/film.mp4'), /-k 16M --stream-piece-selector=inorder/);
+  assert.equal(aria(basis.url), 'aria2c:-x 16 -s 16 -k 1M');
+});
+
 test('cover art is only embedded on request', () => {
   assert.ok(!buildYtDlpArgs({ ...basis, format: 'mp3' }).includes('--embed-thumbnail'));
   assert.ok(

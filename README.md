@@ -20,7 +20,7 @@ Windows SmartScreen may show "Unknown publisher" on first launch because the fil
 
 1. Paste a link to a video or a playlist, or several links, one per line.
 2. Choose Video (MP4), Audio (MP3), Transcript (TXT) or Podcast (RSS feed).
-3. Downloads run in a queue; progress and history are shown in the app.
+3. Press Enter or click the button. Downloads run in a queue, two at a time; progress and history are shown in the app.
 
 Included in the installer, you do not have to install any of these yourself: yt-dlp, ffmpeg, deno and aria2c.
 
@@ -65,7 +65,7 @@ How the resolver pipeline works and how to add a site is described in `ARCHITECT
 
 ## Privacy
 
-No telemetry, no account. Downloads go directly between your computer and the respective site.
+No telemetry, no account. The optional speed display is calculated locally and sent nowhere. Downloads go directly between your computer and the respective site.
 
 ---
 

@@ -1814,3 +1814,80 @@ body {
   width: 100%;
   height: 100%;
 }
+
+/* Speed display (optional, above the queue) */
+.speed-panel {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--vela-surface-2);
+  border: 1px solid var(--vela-border-subtle);
+  border-radius: var(--radius-md);
+}
+.speed-now,
+.speed-load {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.speed-now {
+  min-width: 190px;
+}
+.speed-load {
+  min-width: 96px;
+  text-align: right;
+}
+.speed-value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  color: var(--vela-text);
+  font-variant-numeric: tabular-nums;
+}
+.speed-value small {
+  font-size: 11px;
+  color: var(--vela-text-3);
+}
+.speed-sub {
+  font: var(--type-xs);
+  color: var(--vela-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.speed-graph {
+  width: 100%;
+  height: 32px;
+}
+.speed-graph polyline {
+  fill: none;
+  stroke: var(--vela-primary);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.speed-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: var(--vela-surface-3);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.speed-bar div {
+  height: 100%;
+  background: var(--vela-primary);
+  transition: width 400ms ease-out;
+}
+.speed-line {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  font: var(--type-xs);
+  color: var(--vela-text-3);
+}
+.speed-panel {
+  flex: none;
+}
+.vdlr-st.st-finishing {
+  color: var(--vela-primary-text);
+}

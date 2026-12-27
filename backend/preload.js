@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('snatchy', {
   setTheme: (theme) => ipcRenderer.invoke('app:set-theme', theme),
   selectFolder: () => ipcRenderer.invoke('dialog:select-folder'),
   startDownload: (options) => ipcRenderer.invoke('download:start', options),
-  cancelDownload: () => ipcRenderer.invoke('download:cancel'),
+  cancelDownload: (id) => ipcRenderer.invoke('download:cancel', id),
   openFolder: (folderPath) => ipcRenderer.invoke('folder:open', folderPath),
   openFile: (filePath) => ipcRenderer.invoke('file:open', filePath),
   deleteFile: (filePath) => ipcRenderer.invoke('file:delete', filePath),
@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('snatchy', {
   onStarted: (callback) => listen('download:started', callback),
   onProgress: (callback) => listen('download:progress', callback),
   onLog: (callback) => listen('download:log', callback),
+  onFinishing: (callback) => listen('download:finishing', callback),
   onCompleted: (callback) => listen('download:completed', callback),
   onFailed: (callback) => listen('download:failed', callback),
 });
