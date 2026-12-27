@@ -1,6 +1,6 @@
 # Snatchy
 
-**Status:** 🟢 Active · Version 1.0.0
+**Status:** 🟢 Active · Version 1.1.0
 
 Desktop app for Windows to download video, audio, transcripts and podcast episodes via yt-dlp.
 
