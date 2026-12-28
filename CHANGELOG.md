@@ -4,6 +4,8 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-28
+
 ### Added
 
 - Failed downloads show the whole error message, and a button copies it together with the complete log. Tokens in links and the user folder are removed.
@@ -85,6 +87,7 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 - First release: Windows installer with bundled yt-dlp, ffmpeg, deno and aria2c.
 
-[Unreleased]: https://github.com/linux-nw/Snatchy/compare/v1.2.0...main
+[Unreleased]: https://github.com/linux-nw/Snatchy/compare/v1.2.1...main
+[1.2.1]: https://github.com/linux-nw/Snatchy/releases/tag/v1.2.1
 [1.2.0]: https://github.com/linux-nw/Snatchy/releases/tag/v1.2.0
 [1.1.0]: https://github.com/linux-nw/Snatchy/releases/tag/v1.1.0

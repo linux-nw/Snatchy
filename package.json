@@ -1,6 +1,6 @@
 {
   "name": "snatchy",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Modern Electron desktop GUI for yt-dlp downloads.",
   "main": "backend/main.js",
   "private": true,
