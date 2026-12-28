@@ -101,3 +101,7 @@ test('ffmpeg status lines mark a recording', () => {
   assert.ok(isRecordingLine('size=     512KiB time=00:00:30.00 bitrate= 139.8kbits/s'));
   assert.ok(!isRecordingLine('[download] Destination: size=1 time=2.mp4'));
 });
+
+test('Encoded links in log lines are no progress', () => {
+  assert.equal(parseProgressLine('[generic] Extracting URL: https://a.b/c#x=%7B%22id%22%7D'), null);
+});

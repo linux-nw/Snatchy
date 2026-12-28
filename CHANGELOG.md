@@ -4,6 +4,10 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Failed downloads show the whole error message, and a button copies it together with the complete log. Tokens in links and the user folder are removed.
+
 ### Changed
 
 - The speed display is always white instead of taking the color of the chosen format.
@@ -18,6 +22,12 @@ All notable changes to Snatchy are listed here. The format follows [Keep a Chang
 
 ### Fixed
 
+- Log lines with an encoded link are no longer mistaken for progress and missing in the log.
+- Copy buttons work again, the app was not allowed to write to the clipboard.
+- The fallback for difficult pages also runs when a site refuses the page to yt-dlp.
+- The error message names the real reason instead of the advice to impersonate a browser, which Snatchy already does.
+- Downloads no longer fail when aria2c exits with an error. They are repeated with the downloader of yt-dlp.
+- Downloads no longer fail when the browser cookies cannot be read, for example while Chrome is running. Firefox and Edge are tried next, then the download runs without cookies.
 - Titles with characters like "ß", umlauts, Japanese or emoji are shown correctly, and their files can be opened from the history.
 
 ## [1.2.0] - 2026-12-27

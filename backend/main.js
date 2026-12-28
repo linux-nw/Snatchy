@@ -17,7 +17,12 @@ const { normalizeHttpUrl, normalizeDownloadInput } = require('./core/urlGuard');
 const { fileURLToPath } = require('node:url');
 const {
   runDownloadCascade,
+  isCookieReadError,
+  nextCookieBrowser,
+  withCookieFallback,
+  withAria2Fallback,
   buildFailureMessage,
+  buildFailureReport,
   parseProgressLine,
   isFinishingLine,
   isRecordingLine,
@@ -93,6 +98,20 @@ const resolverManager = createDefaultResolverManager();
 // Session material stays in memory only, and only briefly.
 const sessionStore = new SessionStore();
 
+const reportOf = (job, { message }) => {
+  const deps = depStatusCache || {};
+  return buildFailureReport({
+    message,
+    lines: job.log,
+    facts: {
+      Snatchy: app.getVersion(),
+      'yt-dlp': deps.ytDlpVersion,
+      Impersonation: deps.impersonateAvailable ? 'ja' : 'nein',
+      Link: job.url,
+    },
+  });
+};
+
 const createJob = (id) => {
   const job = {
     id,
@@ -101,9 +120,14 @@ const createJob = (id) => {
     abort: new AbortController(),
     // Multi-stage flows (transcript) check this before starting the next stage.
     cancelled: false,
+    // Shown to the user when the download fails.
+    log: [],
     // Every event carries the id; a cancelled job stays silent.
     send: (channel, payload) => {
-      if (!job.cancelled) sendToRenderer(channel, { ...payload, id });
+      if (job.cancelled) return;
+      if (channel === 'download:log') job.log.push(payload.line);
+      if (channel === 'download:failed') payload = { ...payload, details: reportOf(job, payload) };
+      sendToRenderer(channel, { ...payload, id });
     },
   };
   return job;
@@ -173,10 +197,10 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') {
     app.setAppUserModelId('com.snatchy.downloader');
   }
-  // Permissions: only notifications (download finished) and reading the clipboard
-  // (paste button), and only for the app page itself.
+  // Permissions: only notifications (download finished), reading the clipboard (paste
+  // button) and writing text to it (copy buttons), and only for the app page itself.
   const isAllowed = (contents, permission) =>
-    ['notifications', 'clipboard-read'].includes(permission) &&
+    ['notifications', 'clipboard-read', 'clipboard-sanitized-write'].includes(permission) &&
     !!contents &&
     isAppUrl(contents.getURL());
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback) =>
@@ -510,7 +534,11 @@ const runDownloadWithCandidate = (job, candidate, options, runOpts = {}) =>
         resolve(lastDestination);
         return;
       }
-      reject(new Error(lastErrorLine || `yt-dlp wurde mit Code ${code} beendet.`));
+      reject(
+        Object.assign(new Error(lastErrorLine || `yt-dlp wurde mit Code ${code} beendet.`), {
+          destination: lastDestination,
+        }),
+      );
     });
   });
 
@@ -744,9 +772,12 @@ const spawnStreaming = (job, command, args, { env, onLine } = {}) =>
     });
   });
 
+const cookieFallbackNote = (next, failed) =>
+  `Cookies aus ${failed} nicht lesbar, neuer Versuch ${next === 'none' ? 'ohne Cookies' : `mit ${next}`} …`;
+
 // Complete transcript pipeline. Sends the same events as a download
 // (download:log / download:completed / download:failed) and returns {ok,error}.
-const runTranscript = async (job, normalized, deps) => {
+const runTranscript = async (job, normalized, deps, triedBrowsers = []) => {
   const log = (m) => job.send('download:log', { line: m });
   const fail = (msg) => {
     job.send('download:failed', { message: msg });
@@ -785,7 +816,7 @@ const runTranscript = async (job, normalized, deps) => {
       }),
     ];
     try {
-      await spawnStreaming(job, c.command, args, {
+      const { lastErr } = await spawnStreaming(job, c.command, args, {
         env,
         onLine: (line) => {
           const m =
@@ -795,6 +826,13 @@ const runTranscript = async (job, normalized, deps) => {
           log(line);
         },
       });
+      if (normalized.cookiesBrowser !== 'none' && isCookieReadError(lastErr)) {
+        const tried = [...triedBrowsers, normalized.cookiesBrowser];
+        const next = nextCookieBrowser(tried);
+        log(cookieFallbackNote(next, normalized.cookiesBrowser));
+        normalized.cookiesBrowser = next;
+        return runTranscript(job, normalized, deps, tried);
+      }
       ytCandidate = c;
       break;
     } catch (err) {
@@ -1074,7 +1112,7 @@ const createJobContext = (job, normalized, logger) =>
   });
 
 // Runs yt-dlp without downloading and returns its JSON as text, null on failure.
-const readInfoJson = async (job, options) => {
+const readInfoJson = async (job, options, triedBrowsers = []) => {
   for (const candidate of getYtDlpCandidates()) {
     if (job.cancelled) return null;
     const result = await new Promise((resolve) => {
@@ -1085,14 +1123,22 @@ const readInfoJson = async (job, options) => {
       );
       setJobChild(job, child);
       const chunks = [];
+      let errors = '';
       child.stdout.on('data', (chunk) => chunks.push(chunk));
-      child.stderr.resume();
+      child.stderr.on('data', (chunk) => (errors += chunk));
       child.on('error', (error) => resolve({ missing: error.code === 'ENOENT' }));
       child.on('close', (code) => {
         job.child = null;
-        resolve({ json: code === 0 ? Buffer.concat(chunks).toString('utf8') : null });
+        resolve({
+          json: code === 0 ? Buffer.concat(chunks).toString('utf8') : null,
+          cookieError: code !== 0 && isCookieReadError(errors),
+        });
       });
     });
+    if (result.cookieError && options.cookiesBrowser !== 'none') {
+      const tried = [...triedBrowsers, options.cookiesBrowser];
+      return readInfoJson(job, { ...options, cookiesBrowser: nextCookieBrowser(tried) }, tried);
+    }
     if (!result.missing) return result.json || null;
   }
   return null;
@@ -1156,6 +1202,7 @@ const runJob = async (job, options) => {
     };
   }
   normalized.outputFolder = ordner.path;
+  job.url = normalized.url;
   job.send('download:started', normalized);
 
   // Transcript runs through its own pipeline (subtitles + Whisper fallback).
@@ -1210,12 +1257,23 @@ const runJob = async (job, options) => {
     return runDownloadWithCandidate(job, candidate, opts, runOpts);
   };
 
+  const runWithoutBrokenAria2 = withAria2Fallback(runDownload, (err) => {
+    job.send('download:log', {
+      line: `${err.message}, neuer Versuch mit dem Downloader von yt-dlp …`,
+    });
+    if (err.destination) fs.rmSync(`${err.destination}.part.aria2`, { force: true });
+  });
+  let cookiesFailed = false;
   const result = await runDownloadCascade({
     media,
     options: normalized,
     deps,
     candidates: getYtDlpCandidates(),
-    runDownload,
+    runDownload: withCookieFallback(runWithoutBrokenAria2, (next, failed) => {
+      cookiesFailed = next === 'none';
+      normalized.cookiesBrowser = next; // also for the thumbnail afterwards
+      job.send('download:log', { line: cookieFallbackNote(next, failed) });
+    }),
     // Stage 5 explicitly requests the browser/session-based extraction.
     resolveStream: (url) =>
       resolverManager.resolveProvider(url, context, {
@@ -1236,7 +1294,7 @@ const runJob = async (job, options) => {
     return { ok: false };
   }
 
-  const message = buildFailureMessage(result.error, { options: normalized, deps });
+  const message = buildFailureMessage(result.error, { options: normalized, deps, cookiesFailed });
   job.send('download:failed', { message });
   return { ok: false, error: message };
 };

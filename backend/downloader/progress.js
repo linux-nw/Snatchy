@@ -60,6 +60,8 @@ const parseProgressLine = (line) => {
     };
   }
 
+  // The percent signs in links (%22) are no progress.
+  if (/^(ERROR|WARNING):|:\/\//.test(line)) return null;
   const percentMatch = line.match(/(\d+(?:\.\d+)?)%/);
   if (!percentMatch) return null;
   const parts = line.split('|').map((part) => part.trim());

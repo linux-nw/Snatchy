@@ -9,7 +9,7 @@
  *   2. age-gate bypass (only where known)
  *   3. without impersonation
  *   4. force the generic extractor (only on "Unsupported URL")
- *   5. browser/session-based extraction (only if enabled)
+ *   5. browser/session-based extraction (only if enabled, and if yt-dlp cannot read the page)
  *
  * The layer only knows ResolvedMedia and the user options,
  * not the concrete providers.
@@ -20,6 +20,78 @@ const { nullLogger } = require('../core/logger');
 const { downloadUrlOf } = require('../core/types');
 const { isUnsupportedUrl, looksLikeBlock } = require('../core/errors');
 const { getAgeGateExtraArgs } = require('./ytDlpArgs');
+
+/** Did yt-dlp fail because it could not read the cookies of the browser? */
+const isCookieReadError = (message) =>
+  /could not (copy|find) .*cookies? database|failed to decrypt with dpapi|failed to load cookies/i.test(
+    String(message || ''),
+  );
+
+/**
+ * Wraps runDownload: if aria2c fails, the download is repeated with the downloader of
+ * yt-dlp and all later attempts stay with it.
+ *
+ * aria2c writes at several places of the file at once, so its partial file has gaps
+ * and must not be continued: --no-continue starts the file again.
+ *
+ * @param {Function} runDownload
+ * @param {(error: Error) => void} onFallback
+ */
+const withAria2Fallback = (runDownload, onFallback) => {
+  let failed = false;
+  const runNative = (candidate, options, runOpts = {}) =>
+    runDownload(
+      candidate,
+      { ...options, aria2Path: null },
+      { ...runOpts, extraArgs: [...(runOpts.extraArgs || []), '--no-continue'] },
+    );
+  return async (candidate, options, runOpts) => {
+    if (failed) return runNative(candidate, options, runOpts);
+    try {
+      return await runDownload(candidate, options, runOpts);
+    } catch (error) {
+      if (!options.aria2Path || !/aria2c(\.exe)? exited with code/i.test(error.message))
+        throw error;
+      failed = true;
+      onFallback(error);
+      return runNative(candidate, options, runOpts);
+    }
+  };
+};
+
+// Tried in this order if the chosen browser cannot be read.
+const OTHER_COOKIE_BROWSERS = ['firefox', 'edge'];
+
+/** The next browser that was not tried yet, at the end 'none' (= without cookies). */
+const nextCookieBrowser = (tried) =>
+  OTHER_COOKIE_BROWSERS.find((browser) => !tried.includes(browser)) || 'none';
+
+/**
+ * Wraps runDownload: if the browser cookies cannot be read (on Windows a running
+ * Chromium browser locks them), the download is repeated with the cookies of another
+ * browser and at last without cookies. Later attempts start where this one ended.
+ *
+ * @param {Function} runDownload
+ * @param {(next: string, failed: string) => void} onFallback
+ */
+const withCookieFallback = (runDownload, onFallback) => {
+  const tried = [];
+  let current = null;
+  return async (candidate, options, runOpts) => {
+    let browser = current || options.cookiesBrowser || 'none';
+    for (;;) {
+      try {
+        return await runDownload(candidate, { ...options, cookiesBrowser: browser }, runOpts);
+      } catch (error) {
+        if (browser === 'none' || !isCookieReadError(error.message)) throw error;
+        tried.push(browser);
+        const next = nextCookieBrowser(tried);
+        onFallback(next, browser);
+        browser = current = next;
+      }
+    }
+  };
+};
 
 /**
  * Writes every error into the history of the pipeline state.
@@ -41,8 +113,22 @@ const track = (state, fn) => async () => {
 
 const messageOf = (error) => (error && error.message ? error.message : '');
 
+/**
+ * The attempt without impersonation ends at Cloudflare with the advice to impersonate.
+ * If an attempt with impersonation came before, its error is the real reason.
+ */
+const mostUsefulError = ({ lastError, errors }) => {
+  const isAdvice = (err) => /generic:impersonate/i.test(messageOf(err));
+  if (!isAdvice(lastError)) return lastError;
+  return errors.filter((err) => !isAdvice(err)).pop() || lastError;
+};
+
 /** Did any earlier error point to a missing extractor? */
 const sawUnsupportedUrl = (state) => state.errors.some((err) => isUnsupportedUrl(messageOf(err)));
+
+/** Did the site refuse the page to yt-dlp? A real browser may still get to see it. */
+const sawUnreadablePage = (state) =>
+  state.errors.some((err) => /unable to download webpage/i.test(messageOf(err)));
 
 /**
  * Runs the download for a resolved medium.
@@ -159,7 +245,7 @@ const runDownloadCascade = async ({
         sharedSkip(s) ||
         (typeof resolveStream !== 'function' && 'no browser extraction available') ||
         (!options.playwrightFallback && 'Playwright fallback not enabled') ||
-        (!sawUnsupportedUrl(s) && 'no error points to a missing extractor'),
+        (!sawUnsupportedUrl(s) && !sawUnreadablePage(s) && 'yt-dlp could read the page'),
       run: track(state, async (s) => {
         log('[Stufe 5/5] Playwright-Fallback: headless Browser analysiert Seite …');
         const streamMedia = await resolveStream(downloadUrl);
@@ -199,7 +285,7 @@ const runDownloadCascade = async ({
     ok: false,
     // state.lastError is the original error (with .code such as ENOENT), which is
     // needed for the message to the user.
-    error: state.lastError || result.error,
+    error: mostUsefulError(state) || result.error,
     attempts: result.attempts,
   };
 };
@@ -212,7 +298,7 @@ const runDownloadCascade = async ({
  * @param {{ options: Object, deps: Object }} context
  * @returns {string}
  */
-const buildFailureMessage = (lastError, { options = {}, deps = {} } = {}) => {
+const buildFailureMessage = (lastError, { options = {}, deps = {}, cookiesFailed } = {}) => {
   const details = (lastError && lastError.details) || {};
   const code = lastError && lastError.code;
 
@@ -246,14 +332,32 @@ const buildFailureMessage = (lastError, { options = {}, deps = {} } = {}) => {
     message +=
       ' Hinweis: ffmpeg wurde nicht gefunden – für die MP4-Zusammenführung und MP3-Konvertierung ist ffmpeg zwingend erforderlich.';
   }
-  if (
+  // The page or the video address it names is missing, so neither cookies nor an update of yt-dlp would help.
+  if (/HTTP Error 404/i.test(message)) {
+    return `${message} Hinweis: Die Seite oder das Video dahinter wurde nicht gefunden. Bitte den Link im Browser prüfen.${
+      options.playwrightFallback
+        ? ''
+        : ' Öffnet er sich dort, in den Einstellungen "Fallback für schwierige Seiten" einschalten.'
+    }`;
+  }
+  const needsLogin =
     looksLikeBlock(message) ||
-    /sign in|login|age|verify|cookies?|private|members?-only/i.test(message)
-  ) {
+    /sign in|login|\bage\b|verify|cookies?|private|members?-only/i.test(message);
+  if (isCookieReadError(message) || (cookiesFailed && needsLogin)) {
+    message +=
+      ' Hinweis: Die Browser-Cookies konnten nicht gelesen werden. Chrome, Brave und Co. verschlüsseln sie, auch wenn der Browser zu ist. Für Videos mit Anmeldung in Firefox einloggen und Firefox in den Einstellungen wählen.';
+  } else if (needsLogin) {
     message +=
       ' Tipp: yt-dlp aktualisieren (pip install -U yt-dlp). Für anti-bot-geschützte Seiten Browser-Impersonation aktivieren (curl_cffi: pip install "yt-dlp[default]"). Für Login-/Altersschranken in den Einstellungen die Browser-Cookies wählen.';
   }
   return message;
 };
 
-module.exports = { runDownloadCascade, buildFailureMessage };
+module.exports = {
+  runDownloadCascade,
+  buildFailureMessage,
+  isCookieReadError,
+  nextCookieBrowser,
+  withCookieFallback,
+  withAria2Fallback,
+};

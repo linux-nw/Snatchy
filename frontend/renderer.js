@@ -1150,7 +1150,7 @@ function VelaApp() {
       }
     });
 
-    const unsubscribeFailed = snatchy.onFailed(({ id, message }) => {
+    const unsubscribeFailed = snatchy.onFailed(({ id, message, details }) => {
       console.error('Download fehlgeschlagen:', message);
       speedMeter.remove(id);
       etaEstimator.remove(id);
@@ -1160,7 +1160,14 @@ function VelaApp() {
       setDownloads((prev) =>
         prev.map((d) =>
           d.id === id
-            ? { ...d, status: 'error', speed: undefined, eta: undefined, error: message }
+            ? {
+                ...d,
+                status: 'error',
+                speed: undefined,
+                eta: undefined,
+                error: message,
+                errorDetails: details,
+              }
             : d,
         ),
       );
@@ -1536,6 +1543,13 @@ function VelaApp() {
     });
   };
 
+  const copyError = (download) => {
+    navigator.clipboard
+      .writeText(download.errorDetails || download.error)
+      .then(() => setToast('Ganzer Fehler kopiert'))
+      .catch(() => setToast('Kopieren hat nicht geklappt'));
+  };
+
   const activeCount = downloads.filter((d) =>
     ['scanning', 'downloading', 'finishing', 'queued'].includes(d.status),
   ).length;
@@ -1657,9 +1671,12 @@ function VelaApp() {
             />
           </div>
           {download.status === 'error' && download.error && (
-            <div className="vdlr-err" title={download.error}>
-              {download.error}
-            </div>
+            <>
+              <div className="vdlr-err">{download.error}</div>
+              <button type="button" className="vdlr-errcopy" onClick={() => copyError(download)}>
+                Ganzen Fehler kopieren
+              </button>
+            </>
           )}
         </div>
         <div className="vdlr-btns">

@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const {
   runDownloadCascade,
   buildFailureMessage,
+  withCookieFallback,
+  withAria2Fallback,
 } = require('../backend/downloader/YtDlpDownloader');
 
 const KANDIDATEN = [
@@ -388,4 +390,113 @@ test('the downloader layer uses the media URL, not the source URL', async () => 
   });
 
   assert.equal(aufrufe[0].url, 'https://cdn.example.com/folge1.mp3');
+});
+
+test('Unreadable browser cookies: other browsers first, then without', async () => {
+  const used = [];
+  const run = withCookieFallback(
+    async (candidate, options) => {
+      used.push(options.cookiesBrowser);
+      if (options.cookiesBrowser !== 'none') {
+        throw new Error('Could not copy Chrome cookie database. See ...');
+      }
+      return 'video.mp4';
+    },
+    () => {},
+  );
+  assert.equal(await run({}, { cookiesBrowser: 'chrome' }), 'video.mp4');
+  await run({}, { cookiesBrowser: 'chrome' });
+  assert.deepEqual(used, ['chrome', 'firefox', 'edge', 'none', 'none']);
+});
+
+test('The downloader layer exports everything main.js takes from it', () => {
+  const layer = require('../backend/downloader');
+  const source = require('node:fs').readFileSync(require.resolve('../backend/main.js'), 'utf8');
+  const [, names] = source.match(/const \{([^}]*)\} = require\('\.\/downloader'\);/);
+  for (const name of names
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)) {
+    assert.notEqual(layer[name], undefined, name);
+  }
+});
+
+test('aria2c fails: repeated with the downloader of yt-dlp, later attempts stay with it', async () => {
+  const used = [];
+  const run = withAria2Fallback(
+    async (candidate, options, runOpts) => {
+      used.push([options.aria2Path, runOpts.extraArgs]);
+      if (options.aria2Path) throw new Error('aria2c exited with code 1');
+      return 'video.mp4';
+    },
+    () => {},
+  );
+  assert.equal(await run({}, { aria2Path: 'aria2c' }, { extraArgs: ['-x'] }), 'video.mp4');
+  await run({}, { aria2Path: 'aria2c' }, {});
+  assert.deepEqual(used, [
+    ['aria2c', ['-x']],
+    [null, ['-x', '--no-continue']],
+    [null, ['--no-continue']],
+  ]);
+});
+
+test('Error message: the cookie hint only appears where a login could help', () => {
+  const context = { options: {}, deps: { ffmpegAvailable: true }, cookiesFailed: true };
+  assert.doesNotMatch(buildFailureMessage(fehler('aria2c exited with code 1'), context), /Cookies/);
+  assert.match(buildFailureMessage(fehler('Sign in to confirm'), context), /Firefox/);
+});
+
+test('Error of the impersonated attempt wins over the advice to impersonate', async () => {
+  const { runDownload } = fakeRunner([
+    fehler('ERROR: Unable to download video data'),
+    fehler('Cloudflare anti-bot challenge; try again with --extractor-args "generic:impersonate"'),
+  ]);
+  const result = await runDownloadCascade({
+    media: { mediaUrl: 'https://example.com/v', sourceUrl: 'https://example.com/v' },
+    options: { ...optionen, url: 'https://example.com/v' },
+    deps: { impersonateAvailable: true },
+    candidates: KANDIDATEN,
+    runDownload,
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error.message, /Unable to download video data/);
+});
+
+test('Failure report holds the whole log without tokens and user folder', () => {
+  const { buildFailureReport } = require('../backend/downloader');
+  const report = buildFailureReport({
+    message: 'kaputt',
+    lines: ['erste Zeile', 'Destination: C:\\Users\\me\\x.mp4', 'https://a.b/c?token=geheim&v=1'],
+    facts: { Snatchy: '1.2.0', Link: undefined },
+    home: 'C:\\Users\\me',
+  });
+  assert.match(report, /^Snatchy: 1\.2\.0\n\nFehler: kaputt/);
+  assert.match(report, /erste Zeile\nDestination: ~\\x\.mp4/);
+  assert.doesNotMatch(report, /geheim|Link:/);
+});
+
+test('Error message: a missing page points to the link, not to cookies', () => {
+  const message = buildFailureMessage(fehler('HTTP Error 404: Not Found'), {
+    options: {},
+    deps: { ffmpegAvailable: true },
+    cookiesFailed: true,
+  });
+  assert.match(message, /404.*Link im Browser prüfen/);
+  assert.doesNotMatch(message, /Cookies|yt-dlp aktualisieren/);
+});
+
+test('Browser stage also runs when the site refuses the page to yt-dlp', async () => {
+  const fail = () => fehler('Unable to download webpage: HTTP Error 404: Not Found');
+  const { runDownload, aufrufe } = fakeRunner([fail(), fail(), 'C:/Downloads/video.mp4']);
+  const result = await runDownloadCascade({
+    media: { mediaUrl: 'https://example.com/v', sourceUrl: 'https://example.com/v' },
+    options: { ...optionen, url: 'https://example.com/v', playwrightFallback: true },
+    deps: { impersonateAvailable: true },
+    candidates: KANDIDATEN,
+    runDownload,
+    resolveStream: async () => ({ mediaUrl: 'https://cdn.example.com/v.m3u8' }),
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.stage, 'browser-session');
+  assert.equal(aufrufe.length, 3);
 });
